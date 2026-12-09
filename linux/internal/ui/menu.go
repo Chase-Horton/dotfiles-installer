@@ -14,6 +14,7 @@ var (
 	Accent   = lipgloss.NewStyle().Foreground(lipgloss.Color("13"))
 	Green    = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
 	Yellow   = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
+	Red      = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
 	Dim      = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 	Box      = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("8")).Padding(0, 1)
 	cursorSt = lipgloss.NewStyle().Foreground(lipgloss.Color("13")).Bold(true)

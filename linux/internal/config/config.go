@@ -9,9 +9,23 @@ import (
 
 // --- locations ("~" is expanded by Path) ---
 const (
-	DotfilesDir = "~/.dotfiles"         // the dotfiles repo checkout
+	DotfilesDir = "~/.dotfiles"         // live copies of the configs; apps are symlinked here
 	BackupDir   = "~/.dotfiles-backups" // anything replaced gets copied here first
 )
+
+// Dotfile is one config, a folder or a single file, that gets copied from the
+// repo's configs/ to DotfilesDir and symlinked to where its app reads it.
+type Dotfile struct {
+	Name string // label in the output
+	Src  string // path inside the repo's configs/, and inside DotfilesDir
+	Link string // where the app expects it
+	Tool string // catalog ID: only set up when this tool is in the plan; "" = always
+}
+
+var Dotfiles = []Dotfile{
+	{Name: "neovim", Src: "nvim", Link: "~/.config/nvim", Tool: "neovim"},
+	{Name: "zsh", Src: ".zshrc", Link: "~/.zshrc", Tool: "zsh"},
+}
 
 // --- download urls ---
 const (

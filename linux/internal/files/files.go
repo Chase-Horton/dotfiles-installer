@@ -96,13 +96,8 @@ func Symlink(target, link string) error {
 	if _, err := os.Stat(target); err != nil {
 		return fmt.Errorf("symlink target: %w", err)
 	}
-	if cur, err := os.Readlink(link); err == nil {
-		if !filepath.IsAbs(cur) {
-			cur = filepath.Join(filepath.Dir(link), cur) // relative links resolve from their folder
-		}
-		if filepath.Clean(cur) == target {
-			return nil
-		}
+	if pointsAt(link, target) {
+		return nil
 	}
 	if _, err := os.Lstat(link); err == nil {
 		if _, err := Backup(link); err != nil {

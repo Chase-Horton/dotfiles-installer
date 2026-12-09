@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/chase-horton/dotfiles/linux/internal/catalog"
+	"github.com/chase-horton/dotfiles/linux/internal/config"
+	"github.com/chase-horton/dotfiles/linux/internal/files"
 	"github.com/chase-horton/dotfiles/linux/internal/install"
 	"github.com/chase-horton/dotfiles/linux/internal/pkgmgr"
 	"github.com/chase-horton/dotfiles/linux/internal/platform"
@@ -25,6 +27,8 @@ func main() {
 	yes := flag.Bool("y", false, "don't ask for confirmation")
 	logPath := flag.String("log", defaultLog(), "file for full command output")
 	list := flag.Bool("list", false, "list bundles and tools, then exit")
+	configsFlag := flag.String("configs", "", "the repo's configs folder (default: found by searching upward)")
+	noDotfiles := flag.Bool("no-dotfiles", false, "install packages only; don't touch configs")
 	flag.Parse()
 
 	if *list {
@@ -71,6 +75,19 @@ func main() {
 	}
 	printPlan(ids, plan, installed)
 
+	var dots []config.Dotfile
+	configsDir := ""
+	if !*noDotfiles {
+		dots = dotfilesFor(plan)
+		if len(dots) > 0 {
+			if configsDir, err = findConfigs(*configsFlag); err != nil {
+				fmt.Println(ui.Yellow.Render("! ") + err.Error() + ui.Dim.Render(" – skipping dotfiles"))
+				dots = nil
+			}
+		}
+		printDotfilePlan(dots, configsDir)
+	}
+
 	if *dryRun {
 		return
 	}
@@ -88,6 +105,8 @@ func main() {
 	fmt.Println()
 	r := install.Runner{PM: pm, Scripts: scripts, Log: logFile}
 	r.Run(plan)
+	deployDotfiles(configsDir, dots)
+	fmt.Println()
 	fmt.Println(ui.Dim.Render("Full log: " + *logPath))
 }
 
@@ -172,4 +191,99 @@ func openLog(path string) (*os.File, error) {
 func fail(format string, a ...any) {
 	fmt.Fprintln(os.Stderr, ui.Accent.Render("error: ")+fmt.Sprintf(format, a...))
 	os.Exit(1)
+}
+
+// dotfilesFor keeps the configs whose tool is in the plan (or that have no tool).
+func dotfilesFor(plan []catalog.Tool) []config.Dotfile {
+	inPlan := map[string]bool{}
+	for _, t := range plan {
+		inPlan[t.ID] = true
+	}
+	var out []config.Dotfile
+	for _, d := range config.Dotfiles {
+		if d.Tool == "" || inPlan[d.Tool] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// findConfigs returns the repo's configs folder: the flag if given, else the
+// first configs/ found walking up from the binary, then from the working dir.
+func findConfigs(flagVal string) (string, error) {
+	if flagVal != "" {
+		if fi, err := os.Stat(flagVal); err != nil || !fi.IsDir() {
+			return "", fmt.Errorf("-configs %s is not a folder", flagVal)
+		}
+		return filepath.Abs(flagVal)
+	}
+	var starts []string
+	if exe, err := os.Executable(); err == nil {
+		starts = append(starts, filepath.Dir(exe))
+	}
+	if wd, err := os.Getwd(); err == nil {
+		starts = append(starts, wd)
+	}
+	for _, dir := range starts {
+		for {
+			c := filepath.Join(dir, "configs")
+			if fi, err := os.Stat(c); err == nil && fi.IsDir() {
+				return c, nil
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return "", fmt.Errorf("couldn't find the repo's configs folder (use -configs)")
+}
+
+func printDotfilePlan(dots []config.Dotfile, configsDir string) {
+	if len(dots) == 0 {
+		return
+	}
+	fmt.Println(ui.Title.Render("Dotfiles") + ui.Dim.Render(" from "+tilde(configsDir)))
+	for _, d := range dots {
+		dest := filepath.Join(config.DotfilesDir, d.Src)
+		fmt.Printf("  %-18s %s %s %s\n", d.Name, d.Link, ui.Dim.Render("→"), dest)
+	}
+	fmt.Println(ui.Dim.Render("  anything replaced is backed up to " + config.BackupDir))
+	fmt.Println()
+}
+
+func deployDotfiles(configsDir string, dots []config.Dotfile) {
+	if len(dots) == 0 {
+		return
+	}
+	fmt.Println()
+	fmt.Println(ui.Title.Render("Dotfiles"))
+	for _, d := range dots {
+		res, err := files.Deploy(configsDir, d)
+		label := fmt.Sprintf("  %-18s", d.Name)
+		if err != nil {
+			fmt.Println(label, ui.Red.Render("✗ "+err.Error()))
+			continue
+		}
+		fmt.Println(label, ui.Green.Render("✓ linked"), tilde(res.Link), ui.Dim.Render("→"), tilde(res.Dest))
+		for _, b := range res.Backups {
+			fmt.Println(ui.Dim.Render(fmt.Sprintf("  %-18s   backup: %s", "", tilde(b))))
+		}
+	}
+}
+
+// tilde shortens paths under home to ~/… for display.
+func tilde(p string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return p
+	}
+	if p == home {
+		return "~"
+	}
+	if strings.HasPrefix(p, home+"/") {
+		return "~" + p[len(home):]
+	}
+	return p
 }
