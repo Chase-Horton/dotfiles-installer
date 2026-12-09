@@ -10,50 +10,38 @@ import (
 
 // Deployed reports what Deploy did, for printing.
 type Deployed struct {
-	Dest    string   // the live copy in DotfilesDir
-	Link    string   // the symlink pointing at Dest
+	Target  string   // the config in the dotfiles clone
+	Link    string   // the symlink pointing at Target
+	Already bool     // the link was already there; nothing changed
 	Backups []string // where replaced files went
 }
 
-// Deploy sets up one dotfile from the repo's configs folder:
-//  1. back up what's at d.Link (and the old live copy, which edits went into)
-//  2. delete them
-//  3. copy configs/<Src> to DotfilesDir/<Src>
-//  4. symlink d.Link -> DotfilesDir/<Src>
-func Deploy(configsDir string, d config.Dotfile) (Deployed, error) {
-	src := abs(filepath.Join(configsDir, d.Src))
-	res := Deployed{Dest: abs(filepath.Join(config.DotfilesDir, d.Src)), Link: abs(d.Link)}
-
-	if _, err := os.Lstat(src); err != nil {
-		return res, fmt.Errorf("source missing: %w", err)
+// Deploy links one dotfile to its file or folder in the dotfiles clone, so
+// edits made through the link are in the repo, ready to commit. Whatever was
+// at d.Link before is backed up first.
+func Deploy(dotfilesDir string, d config.Dotfile) (Deployed, error) {
+	res := Deployed{Target: abs(filepath.Join(dotfilesDir, d.Src)), Link: abs(d.Link)}
+	if _, err := os.Lstat(res.Target); err != nil {
+		return res, fmt.Errorf("not in the dotfiles repo: %w", err)
 	}
-	if within(src, res.Dest) || within(res.Dest, src) {
-		return res, fmt.Errorf("source %s and copy %s overlap", src, res.Dest)
+	if within(res.Link, res.Target) || within(res.Target, res.Link) {
+		return res, fmt.Errorf("link %s and config %s overlap", res.Link, res.Target)
 	}
-
-	// what's at the link, unless it's already our symlink (then the old live copy holds it)
-	old := []string{res.Dest}
-	if !pointsAt(res.Link, res.Dest) {
-		old = append([]string{res.Link}, old...)
+	if pointsAt(res.Link, res.Target) {
+		res.Already = true
+		return res, nil
 	}
-	for _, p := range old {
-		if !exists(p) {
-			continue
-		}
-		b, err := Backup(p)
+	if exists(res.Link) {
+		b, err := Backup(res.Link)
 		if err != nil {
-			return res, fmt.Errorf("backing up %s: %w", p, err)
+			return res, fmt.Errorf("backing up %s: %w", res.Link, err)
 		}
 		res.Backups = append(res.Backups, b)
-		if err := Delete(p); err != nil {
+		if err := Delete(res.Link); err != nil {
 			return res, err
 		}
 	}
-
-	if err := Copy(src, res.Dest); err != nil {
-		return res, fmt.Errorf("copying: %w", err)
-	}
-	return res, Symlink(res.Dest, res.Link)
+	return res, Symlink(res.Target, res.Link)
 }
 
 // pointsAt reports whether link is a symlink to target.

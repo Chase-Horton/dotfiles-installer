@@ -2,13 +2,9 @@
 # Builds both programs into dist/:
 #   bootstrapper-linux  run inside Linux/WSL directly
 #   bootstrapper.exe    run on Windows; carries the Linux one and runs it in WSL
-# Both carry a copy of ../configs so dotfiles work without the repo present.
+# Configs aren't built in: the program clones the dotfiles repo instead.
 set -euo pipefail
 cd "$(dirname "$0")"
-
-echo "configs   <- ../configs"
-find internal/assets/configs -mindepth 1 ! -name .keep -exec rm -rf {} +
-cp -rL ../configs/. internal/assets/configs/   # -L: embed can't hold symlinks
 
 mkdir -p dist
 echo "linux     -> dist/bootstrapper-linux"

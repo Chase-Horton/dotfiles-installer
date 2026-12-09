@@ -1,5 +1,3 @@
 # build.sh output
 /dist/
 /cmd/windows/linux.bin
-/internal/assets/configs/*
-!/internal/assets/configs/.keep

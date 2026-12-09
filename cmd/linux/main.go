@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/chase-horton/bootstrapper/internal/assets"
 	"github.com/chase-horton/bootstrapper/internal/catalog"
 	"github.com/chase-horton/bootstrapper/internal/config"
+	"github.com/chase-horton/bootstrapper/internal/dotrepo"
 	"github.com/chase-horton/bootstrapper/internal/files"
 	"github.com/chase-horton/bootstrapper/internal/install"
 	"github.com/chase-horton/bootstrapper/internal/pkgmgr"
@@ -28,7 +28,8 @@ func main() {
 	yes := flag.Bool("y", false, "don't ask for confirmation")
 	logPath := flag.String("log", defaultLog(), "file for full command output")
 	list := flag.Bool("list", false, "list bundles and tools, then exit")
-	configsFlag := flag.String("configs", "", "the repo's configs folder (default: found by searching upward)")
+	configsFlag := flag.String("configs", "", "link configs from this local folder instead of cloning the dotfiles repo")
+	repo := flag.String("repo", config.DotfilesRepo, "dotfiles repo to clone into "+config.DotfilesDir)
 	noDotfiles := flag.Bool("no-dotfiles", false, "install packages only; don't touch configs")
 	status := flag.Bool("status", false, "print distro and install status as JSON (used by the Windows program)")
 	fromWindows := flag.Bool("from-windows", false, "run by the Windows program, which restarts WSL itself")
@@ -87,20 +88,16 @@ func main() {
 	printPlan(ids, plan, installed)
 
 	var dots []config.Dotfile
-	configsDir, configsFrom := "", ""
+	src := dotSource{dir: config.Path(config.DotfilesDir), repo: *repo}
+	if *configsFlag != "" {
+		if src.dir, err = filepath.Abs(*configsFlag); err != nil {
+			fail("%v", err)
+		}
+		src.repo = "" // use the folder as it is
+	}
 	if !*noDotfiles {
 		dots = dotfilesFor(plan)
-		if len(dots) > 0 {
-			var cleanup func()
-			configsDir, configsFrom, cleanup, err = findConfigs(*configsFlag)
-			if err != nil {
-				fmt.Println(ui.Yellow.Render("! ") + err.Error() + ui.Dim.Render(" – skipping dotfiles"))
-				dots = nil
-			} else {
-				defer cleanup()
-			}
-		}
-		printDotfilePlan(dots, configsFrom)
+		printDotfilePlan(dots, src)
 	}
 	if osInfo.WSL {
 		fmt.Println(ui.Title.Render("WSL"))
@@ -127,7 +124,7 @@ func main() {
 	fmt.Println()
 	r := install.Runner{PM: pm, Log: logFile}
 	r.Run(plan)
-	deployDotfiles(configsDir, dots)
+	deployDotfiles(src, dots)
 	if osInfo.WSL {
 		fixWSLConf(*fromWindows)
 	}
@@ -224,72 +221,64 @@ func dotfilesFor(plan []catalog.Tool) []config.Dotfile {
 	return out
 }
 
-// findConfigs returns the configs folder to deploy from and a label for it:
-// the flag if given, else the first configs/ found walking up from the binary,
-// then from the working dir, else the copy embedded at build time.
-func findConfigs(flagVal string) (dir, from string, cleanup func(), err error) {
-	none := func() {}
-	if flagVal != "" {
-		if fi, err := os.Stat(flagVal); err != nil || !fi.IsDir() {
-			return "", "", nil, fmt.Errorf("-configs %s is not a folder", flagVal)
-		}
-		dir, err := filepath.Abs(flagVal)
-		return dir, tilde(dir), none, err
-	}
-	var starts []string
-	if exe, err := os.Executable(); err == nil {
-		starts = append(starts, filepath.Dir(exe))
-	}
-	if wd, err := os.Getwd(); err == nil {
-		starts = append(starts, wd)
-	}
-	for _, dir := range starts {
-		for {
-			c := filepath.Join(dir, "configs")
-			if fi, err := os.Stat(c); err == nil && fi.IsDir() {
-				return c, tilde(c), none, nil
-			}
-			parent := filepath.Dir(dir)
-			if parent == dir {
-				break
-			}
-			dir = parent
-		}
-	}
-	dir, cleanup, err = assets.Extract()
-	if err != nil {
-		return "", "", nil, fmt.Errorf("no configs folder found (use -configs): %w", err)
-	}
-	return dir, "the copy built into this program", cleanup, nil
-}
+// dotSource is where the configs are linked from: a clone of repo kept at
+// dir, or (repo == "") a local folder used as-is.
+type dotSource struct{ dir, repo string }
 
-func printDotfilePlan(dots []config.Dotfile, from string) {
+func printDotfilePlan(dots []config.Dotfile, src dotSource) {
 	if len(dots) == 0 {
 		return
 	}
+	from := tilde(src.dir)
+	if src.repo != "" {
+		from = src.repo + " → " + from + " (clone, or pull if no local changes)"
+	}
 	fmt.Println(ui.Title.Render("Dotfiles") + ui.Dim.Render(" from "+from))
 	for _, d := range dots {
-		dest := filepath.Join(config.DotfilesDir, d.Src)
-		fmt.Printf("  %-18s %s %s %s\n", d.Name, d.Link, ui.Dim.Render("→"), dest)
+		fmt.Printf("  %-18s %s %s %s\n", d.Name, d.Link, ui.Dim.Render("→"), tilde(filepath.Join(src.dir, d.Src)))
 	}
 	fmt.Println(ui.Dim.Render("  anything replaced is backed up to " + config.BackupDir))
 	fmt.Println()
 }
 
-func deployDotfiles(configsDir string, dots []config.Dotfile) {
+func deployDotfiles(src dotSource, dots []config.Dotfile) {
 	if len(dots) == 0 {
 		return
 	}
 	fmt.Println()
 	fmt.Println(ui.Title.Render("Dotfiles"))
-	for _, d := range dots {
-		res, err := files.Deploy(configsDir, d)
-		label := fmt.Sprintf("  %-18s", d.Name)
+	if src.repo != "" {
+		label := fmt.Sprintf("  %-18s", "repo")
+		res, err := dotrepo.Sync(src.dir, src.repo)
 		if err != nil {
 			fmt.Println(label, ui.Red.Render("✗ "+err.Error()))
-			continue
+			fmt.Println(ui.Yellow.Render("  ! dotfiles skipped; fix the above and run again"))
+			return
 		}
-		fmt.Println(label, ui.Green.Render("✓ linked"), tilde(res.Link), ui.Dim.Render("→"), tilde(res.Dest))
+		switch {
+		case res.Warn != "":
+			fmt.Println(label, ui.Yellow.Render("! "+res.Action+": "+res.Warn))
+		case res.Action == "up to date" || strings.HasPrefix(res.Action, "local changes"):
+			fmt.Println(label, ui.Dim.Render("· "+tilde(src.dir)+" "+res.Action))
+		default:
+			fmt.Println(label, ui.Green.Render("✓ "+res.Action), tilde(src.dir))
+		}
+		if res.Backup != "" {
+			fmt.Println(ui.Dim.Render(fmt.Sprintf("  %-18s   old copy moved to: %s", "", tilde(res.Backup))))
+		}
+	}
+	for _, d := range dots {
+		res, err := files.Deploy(src.dir, d)
+		label := fmt.Sprintf("  %-18s", d.Name)
+		switch {
+		case err != nil:
+			fmt.Println(label, ui.Red.Render("✗ "+err.Error()))
+			continue
+		case res.Already:
+			fmt.Println(label, ui.Dim.Render("· already linked"), tilde(res.Link))
+		default:
+			fmt.Println(label, ui.Green.Render("✓ linked"), tilde(res.Link), ui.Dim.Render("→"), tilde(res.Target))
+		}
 		for _, b := range res.Backups {
 			fmt.Println(ui.Dim.Render(fmt.Sprintf("  %-18s   backup: %s", "", tilde(b))))
 		}

@@ -9,15 +9,19 @@ import (
 
 // --- locations ("~" is expanded by Path) ---
 const (
-	DotfilesDir = "~/.dotfiles"         // live copies of the configs; apps are symlinked here
+	DotfilesDir = "~/.dotfiles"         // git clone of DotfilesRepo; apps are symlinked into it
 	BackupDir   = "~/.dotfiles-backups" // anything replaced gets copied here first
 )
 
-// Dotfile is one config, a folder or a single file, that gets copied from the
-// repo's configs/ to DotfilesDir and symlinked to where its app reads it.
+// DotfilesRepo holds only the configs, so ~/.dotfiles can be committed and
+// pushed after editing a config.
+const DotfilesRepo = "https://github.com/chase-horton/dotfiles.git"
+
+// Dotfile is one config, a folder or a single file, in the dotfiles repo,
+// symlinked to where its app reads it.
 type Dotfile struct {
 	Name string // label in the output
-	Src  string // path inside the repo's configs/, and inside DotfilesDir
+	Src  string // path inside the dotfiles repo
 	Link string // where the app expects it
 	Tool string // catalog ID: only set up when this tool is in the plan; "" = always
 }
