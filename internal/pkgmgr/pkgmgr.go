@@ -3,12 +3,12 @@ package pkgmgr
 import (
 	"fmt"
 
-	"github.com/chase-horton/dotfiles/linux/internal/platform"
+	"github.com/chase-horton/bootstrapper/internal/platform"
 	"os"
 	"os/exec"
 	"strings"
 
-	"github.com/chase-horton/dotfiles/linux/internal/catalog"
+	"github.com/chase-horton/bootstrapper/internal/catalog"
 )
 
 type Manager interface {

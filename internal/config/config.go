@@ -37,6 +37,7 @@ const (
 	FiraCodeZip    = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/FiraCode.zip"
 	RustupSh       = "https://sh.rustup.rs"
 	UvSh           = "https://astral.sh/uv/install.sh"
+	Win32yankZip   = "https://github.com/equalsraf/win32yank/releases/latest/download/win32yank-x64.zip"
 )
 
 // ScriptEnv is how the embedded scripts get the urls, so they live only here.
@@ -50,6 +51,7 @@ func ScriptEnv() []string {
 		"FIRACODE_ZIP=" + FiraCodeZip,
 		"RUSTUP_SH=" + RustupSh,
 		"UV_SH=" + UvSh,
+		"WIN32YANK_ZIP=" + Win32yankZip,
 	}
 }
 

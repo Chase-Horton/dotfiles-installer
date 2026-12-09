@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/chase-horton/dotfiles/linux/internal/config"
+	"github.com/chase-horton/bootstrapper/internal/config"
 )
 
 // Deployed reports what Deploy did, for printing.

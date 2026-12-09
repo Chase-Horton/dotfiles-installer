@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/chase-horton/dotfiles/linux/internal/catalog"
-	"github.com/chase-horton/dotfiles/linux/internal/config"
-	"github.com/chase-horton/dotfiles/linux/internal/pkgmgr"
+	"github.com/chase-horton/bootstrapper/internal/catalog"
+	"github.com/chase-horton/bootstrapper/internal/config"
+	"github.com/chase-horton/bootstrapper/internal/pkgmgr"
 )
 
 var (
@@ -22,10 +22,12 @@ var (
 	dim   = lipgloss.NewStyle().Foreground(lipgloss.Color("8")).Render
 )
 
+//go:embed scripts/*.sh
+var scripts embed.FS
+
 type Runner struct {
-	PM      pkgmgr.Manager
-	Scripts embed.FS  // the //go:embed scripts/*.sh
-	Log     io.Writer // full output of every command
+	PM  pkgmgr.Manager
+	Log io.Writer // full output of every command
 }
 
 func (r *Runner) Run(plan []catalog.Tool) {
@@ -100,7 +102,7 @@ func (r *Runner) cmdFor(t catalog.Tool) *exec.Cmd {
 	if pkgs := strings.Fields(r.PM.Pkg(t)); len(pkgs) > 0 {
 		return r.PM.InstallCmd(pkgs...)
 	}
-	body, err := r.Scripts.ReadFile("scripts/" + t.Script)
+	body, err := scripts.ReadFile("scripts/" + t.Script)
 	if err != nil {
 		return exec.Command("false") // missing script shows as a failure, not a crash
 	}

@@ -1,4 +1,4 @@
-module github.com/chase-horton/dotfiles/linux
+module github.com/chase-horton/bootstrapper
 
 go 1.25.5
 

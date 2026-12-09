@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/chase-horton/dotfiles/linux/internal/config"
+	"github.com/chase-horton/bootstrapper/internal/config"
 )
 
 func TestDeployFolder(t *testing.T) {

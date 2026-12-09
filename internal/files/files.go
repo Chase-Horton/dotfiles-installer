@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chase-horton/dotfiles/linux/internal/config"
+	"github.com/chase-horton/bootstrapper/internal/config"
 )
 
 // Backup copies src (file or folder, recursively) to the root of

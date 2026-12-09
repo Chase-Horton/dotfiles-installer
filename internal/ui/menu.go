@@ -6,7 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/chase-horton/dotfiles/linux/internal/catalog"
+	"github.com/chase-horton/bootstrapper/internal/catalog"
 )
 
 var (
@@ -28,6 +28,7 @@ type item struct {
 
 type model struct {
 	header     string
+	wsl        bool // include WSL-only base tools in the counts
 	items      []item
 	cursor     int
 	picked     map[string]bool
@@ -39,8 +40,8 @@ type model struct {
 type InstalledFunc func(catalog.Tool) bool
 
 // Pick shows the menu and returns the chosen IDs; ok is false if the user quit.
-func Pick(header string, installed InstalledFunc) (ids []string, ok bool, err error) {
-	m := model{header: header, picked: map[string]bool{}, have: map[string]bool{}}
+func Pick(header string, wsl bool, installed InstalledFunc) (ids []string, ok bool, err error) {
+	m := model{header: header, wsl: wsl, picked: map[string]bool{}, have: map[string]bool{}}
 	for id, t := range catalog.Tools {
 		m.have[id] = installed(t)
 	}
@@ -131,7 +132,7 @@ func (m model) View() string {
 	}
 	// tools pulled in by a selected bundle or as a dependency
 	covered := map[string]bool{}
-	plan, _ := catalog.Resolve(m.selected())
+	plan, _ := catalog.Resolve(m.selected(), m.wsl)
 	for _, t := range plan {
 		covered[t.ID] = true
 	}

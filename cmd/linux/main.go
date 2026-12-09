@@ -2,24 +2,25 @@ package main
 
 import (
 	"bufio"
-	"embed"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
-	"github.com/chase-horton/dotfiles/linux/internal/catalog"
-	"github.com/chase-horton/dotfiles/linux/internal/config"
-	"github.com/chase-horton/dotfiles/linux/internal/files"
-	"github.com/chase-horton/dotfiles/linux/internal/install"
-	"github.com/chase-horton/dotfiles/linux/internal/pkgmgr"
-	"github.com/chase-horton/dotfiles/linux/internal/platform"
-	"github.com/chase-horton/dotfiles/linux/internal/ui"
+	"github.com/chase-horton/bootstrapper/internal/assets"
+	"github.com/chase-horton/bootstrapper/internal/catalog"
+	"github.com/chase-horton/bootstrapper/internal/config"
+	"github.com/chase-horton/bootstrapper/internal/files"
+	"github.com/chase-horton/bootstrapper/internal/install"
+	"github.com/chase-horton/bootstrapper/internal/pkgmgr"
+	"github.com/chase-horton/bootstrapper/internal/platform"
+	"github.com/chase-horton/bootstrapper/internal/probe"
+	"github.com/chase-horton/bootstrapper/internal/ui"
+	"github.com/chase-horton/bootstrapper/internal/wsl"
 )
-
-//go:embed scripts/*.sh
-var scripts embed.FS
 
 func main() {
 	only := flag.String("only", "", "comma-separated bundles/tools to install, skipping the menu (e.g. shell,neovim)")
@@ -29,10 +30,19 @@ func main() {
 	list := flag.Bool("list", false, "list bundles and tools, then exit")
 	configsFlag := flag.String("configs", "", "the repo's configs folder (default: found by searching upward)")
 	noDotfiles := flag.Bool("no-dotfiles", false, "install packages only; don't touch configs")
+	status := flag.Bool("status", false, "print distro and install status as JSON (used by the Windows program)")
 	flag.Parse()
 
 	if *list {
 		printCatalog()
+		return
+	}
+	if *status {
+		rep, err := probe.Collect()
+		if err != nil {
+			fail("%v", err)
+		}
+		json.NewEncoder(os.Stdout).Encode(rep)
 		return
 	}
 
@@ -46,7 +56,7 @@ func main() {
 	}
 	installed := func(t catalog.Tool) bool { return install.IsInstalled(t, pm) }
 
-	header := banner(osInfo)
+	header := ui.Banner(osInfo, "")
 
 	var ids []string
 	if *only != "" {
@@ -54,7 +64,7 @@ func main() {
 		ids = splitList(*only)
 	} else {
 		var ok bool
-		ids, ok, err = ui.Pick(header, installed)
+		ids, ok, err = ui.Pick(header, osInfo.WSL, installed)
 		if err != nil {
 			fail("menu: %v", err)
 		}
@@ -69,23 +79,31 @@ func main() {
 		return
 	}
 
-	plan, err := catalog.Resolve(ids)
+	plan, err := catalog.Resolve(ids, osInfo.WSL)
 	if err != nil {
 		fail("%v", err)
 	}
 	printPlan(ids, plan, installed)
 
 	var dots []config.Dotfile
-	configsDir := ""
+	configsDir, configsFrom := "", ""
 	if !*noDotfiles {
 		dots = dotfilesFor(plan)
 		if len(dots) > 0 {
-			if configsDir, err = findConfigs(*configsFlag); err != nil {
+			var cleanup func()
+			configsDir, configsFrom, cleanup, err = findConfigs(*configsFlag)
+			if err != nil {
 				fmt.Println(ui.Yellow.Render("! ") + err.Error() + ui.Dim.Render(" – skipping dotfiles"))
 				dots = nil
+			} else {
+				defer cleanup()
 			}
 		}
-		printDotfilePlan(dots, configsDir)
+		printDotfilePlan(dots, configsFrom)
+	}
+	if osInfo.WSL {
+		fmt.Println(ui.Title.Render("WSL"))
+		fmt.Printf("  %-18s %s\n\n", "wsl.conf", "[interop] appendWindowsPath=false "+ui.Dim.Render("(keeps Windows PATH out of Linux)"))
 	}
 
 	if *dryRun {
@@ -103,22 +121,14 @@ func main() {
 	defer logFile.Close()
 
 	fmt.Println()
-	r := install.Runner{PM: pm, Scripts: scripts, Log: logFile}
+	r := install.Runner{PM: pm, Log: logFile}
 	r.Run(plan)
 	deployDotfiles(configsDir, dots)
+	if osInfo.WSL {
+		fixWSLConf()
+	}
 	fmt.Println()
 	fmt.Println(ui.Dim.Render("Full log: " + *logPath))
-}
-
-func banner(o platform.OS) string {
-	distro := o.ID
-	if o.Like != "" {
-		distro += ui.Dim.Render(" (like " + o.Like + ")")
-	}
-	if o.WSL {
-		distro += ui.Yellow.Render(" · WSL")
-	}
-	return ui.Box.Render(ui.Title.Render("dotfiles bootstrapper") + "\n" + distro)
 }
 
 func printPlan(ids []string, plan []catalog.Tool, installed ui.InstalledFunc) {
@@ -136,7 +146,9 @@ func printPlan(ids []string, plan []catalog.Tool, installed ui.InstalledFunc) {
 			status = ui.Green.Render("✓ present")
 		}
 		extra := ""
-		if t.Hidden {
+		if slices.Contains(catalog.Base.Packages, t.ID) {
+			extra = ui.Dim.Render(" base")
+		} else if t.Hidden {
 			extra = ui.Dim.Render(" dependency")
 		}
 		fmt.Printf("  %s %-18s %s%s\n", ui.Dim.Render(fmt.Sprintf("%2d.", n)), t.Name, status, extra)
@@ -208,14 +220,17 @@ func dotfilesFor(plan []catalog.Tool) []config.Dotfile {
 	return out
 }
 
-// findConfigs returns the repo's configs folder: the flag if given, else the
-// first configs/ found walking up from the binary, then from the working dir.
-func findConfigs(flagVal string) (string, error) {
+// findConfigs returns the configs folder to deploy from and a label for it:
+// the flag if given, else the first configs/ found walking up from the binary,
+// then from the working dir, else the copy embedded at build time.
+func findConfigs(flagVal string) (dir, from string, cleanup func(), err error) {
+	none := func() {}
 	if flagVal != "" {
 		if fi, err := os.Stat(flagVal); err != nil || !fi.IsDir() {
-			return "", fmt.Errorf("-configs %s is not a folder", flagVal)
+			return "", "", nil, fmt.Errorf("-configs %s is not a folder", flagVal)
 		}
-		return filepath.Abs(flagVal)
+		dir, err := filepath.Abs(flagVal)
+		return dir, tilde(dir), none, err
 	}
 	var starts []string
 	if exe, err := os.Executable(); err == nil {
@@ -228,7 +243,7 @@ func findConfigs(flagVal string) (string, error) {
 		for {
 			c := filepath.Join(dir, "configs")
 			if fi, err := os.Stat(c); err == nil && fi.IsDir() {
-				return c, nil
+				return c, tilde(c), none, nil
 			}
 			parent := filepath.Dir(dir)
 			if parent == dir {
@@ -237,14 +252,18 @@ func findConfigs(flagVal string) (string, error) {
 			dir = parent
 		}
 	}
-	return "", fmt.Errorf("couldn't find the repo's configs folder (use -configs)")
+	dir, cleanup, err = assets.Extract()
+	if err != nil {
+		return "", "", nil, fmt.Errorf("no configs folder found (use -configs): %w", err)
+	}
+	return dir, "the copy built into this program", cleanup, nil
 }
 
-func printDotfilePlan(dots []config.Dotfile, configsDir string) {
+func printDotfilePlan(dots []config.Dotfile, from string) {
 	if len(dots) == 0 {
 		return
 	}
-	fmt.Println(ui.Title.Render("Dotfiles") + ui.Dim.Render(" from "+tilde(configsDir)))
+	fmt.Println(ui.Title.Render("Dotfiles") + ui.Dim.Render(" from "+from))
 	for _, d := range dots {
 		dest := filepath.Join(config.DotfilesDir, d.Src)
 		fmt.Printf("  %-18s %s %s %s\n", d.Name, d.Link, ui.Dim.Render("→"), dest)
@@ -286,4 +305,23 @@ func tilde(p string) string {
 		return "~" + p[len(home):]
 	}
 	return p
+}
+
+func fixWSLConf() {
+	fmt.Println()
+	fmt.Println(ui.Title.Render("WSL"))
+	label := fmt.Sprintf("  %-18s", "wsl.conf")
+	res, err := wsl.DisableWindowsPath()
+	switch {
+	case err != nil:
+		fmt.Println(label, ui.Red.Render("✗ "+err.Error()))
+	case !res.Changed:
+		fmt.Println(label, ui.Dim.Render("· appendWindowsPath=false already set"))
+	default:
+		fmt.Println(label, ui.Green.Render("✓ appendWindowsPath=false"))
+		if res.Backup != "" {
+			fmt.Println(ui.Dim.Render(fmt.Sprintf("  %-18s   backup: %s", "", tilde(res.Backup))))
+		}
+		fmt.Println(ui.Yellow.Render("  ! restart WSL to apply: run `wsl --shutdown` in Windows, then reopen the terminal"))
+	}
 }

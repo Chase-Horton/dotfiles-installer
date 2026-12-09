@@ -16,6 +16,7 @@ type Tool struct {
 	Script string   // embedded script when the repo lacks it
 	Deps   []string // IDs installed before this one
 	Hidden bool     // dependency only, not shown in the menu
+	WSL    bool     // only installed when running under WSL
 }
 
 var Tools = map[string]Tool{
@@ -24,6 +25,17 @@ var Tools = map[string]Tool{
 	"curl":  {Name: "curl", Bin: "curl", Apt: "curl", Pacman: "curl", Hidden: true},
 	"unzip": {Name: "unzip", Bin: "unzip", Apt: "unzip", Pacman: "unzip", Hidden: true},
 	"build": {Name: "build tools", Bin: "make", Apt: "build-essential", Pacman: "base-devel", Hidden: true}, // gcc for treesitter parsers
+	"wget":  {Name: "wget", Bin: "wget", Apt: "wget", Pacman: "wget", Hidden: true},
+	"zip":   {Name: "zip", Bin: "zip", Apt: "zip", Pacman: "zip", Hidden: true},
+	"tmux":  {Name: "tmux", Bin: "tmux", Apt: "tmux", Pacman: "tmux", Hidden: true},
+	"btop":  {Name: "btop", Bin: "btop", Apt: "btop", Pacman: "btop", Hidden: true},
+	"gh":    {Name: "github cli", Bin: "gh", Apt: "gh", Pacman: "github-cli", Hidden: true},
+
+	// --- wsl only ---
+	"win32yank": {Name: "win32yank", Bin: "win32yank.exe", Script: "win32yank.sh",
+		Deps: []string{"curl", "unzip"}, Hidden: true, WSL: true}, // nvim clipboard <-> windows
+	"wslview": {Name: "wslview", Bin: "wslview", Apt: "wslu", Script: "wslview.sh",
+		Hidden: true, WSL: true}, // open links in the windows browser (gh auth login); arch gets a small script
 
 	// --- cli tools ---
 	"zsh":     {Name: "zsh", Bin: "zsh", Apt: "zsh", Pacman: "zsh"},
@@ -57,7 +69,10 @@ type Bundle struct {
 	Packages []string
 }
 
-var Base = Bundle{Title: "base", Packages: []string{"git", "curl", "unzip", "build"}}
+var Base = Bundle{Title: "base", Packages: []string{
+	"git", "curl", "unzip", "build", "wget", "zip", "tmux", "btop", "gh",
+	"win32yank", "wslview", // skipped outside WSL
+}}
 var Bundles = map[string]Bundle{
 	"shell": {Title: "★ shell setup", Packages: []string{"zsh", "fzf", "zoxide", "bat", "eza", "starship"}},
 	"full":  {Title: "★ everything", Packages: []string{"shell", "neovim", "go", "python", "rust"}},
@@ -72,7 +87,8 @@ func init() { // map keys are the IDs; copy them in so a Tool knows its own
 
 // Resolve expands bundles and deps into an install order: Base first,
 // every dependency before the tool that needs it, nothing twice.
-func Resolve(ids []string) ([]Tool, error) {
+// WSL-only tools are dropped unless wsl is true.
+func Resolve(ids []string, wsl bool) ([]Tool, error) {
 	var plan []Tool
 	seen := map[string]bool{}
 	visiting := map[string]bool{} // cycle guard
@@ -100,6 +116,10 @@ func Resolve(ids []string) ([]Tool, error) {
 		t, ok := Tools[id]
 		if !ok {
 			return fmt.Errorf("unknown tool or bundle %q", id)
+		}
+		if t.WSL && !wsl {
+			seen[id] = true
+			return nil
 		}
 		for _, d := range t.Deps {
 			if err := visit(d); err != nil {

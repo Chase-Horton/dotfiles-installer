@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/chase-horton/dotfiles/linux/internal/catalog"
-	"github.com/chase-horton/dotfiles/linux/internal/pkgmgr"
+	"github.com/chase-horton/bootstrapper/internal/catalog"
+	"github.com/chase-horton/bootstrapper/internal/pkgmgr"
 )
 
 // installers put binaries here before your shell's PATH knows about them
