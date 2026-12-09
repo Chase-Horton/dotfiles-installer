@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -32,6 +33,8 @@ func main() {
 	repo := flag.String("repo", config.DotfilesRepo, "dotfiles repo to clone into "+config.DotfilesDir)
 	noDotfiles := flag.Bool("no-dotfiles", false, "install packages only; don't touch configs")
 	status := flag.Bool("status", false, "print distro and install status as JSON (used by the Windows program)")
+	gitName := flag.String("git-name", "", "set git's global user.name (asked for by the Windows program)")
+	gitEmail := flag.String("git-email", "", "set git's global user.email")
 	fromWindows := flag.Bool("from-windows", false, "run by the Windows program, which restarts WSL itself")
 	flag.Parse()
 
@@ -99,6 +102,8 @@ func main() {
 		dots = dotfilesFor(plan)
 		printDotfilePlan(dots, src)
 	}
+	git := gitIdentity{name: *gitName, email: *gitEmail}
+	git.printPlan()
 	if osInfo.WSL {
 		fmt.Println(ui.Title.Render("WSL"))
 		for _, o := range wsl.Options() {
@@ -125,6 +130,7 @@ func main() {
 	r := install.Runner{PM: pm, Log: logFile}
 	r.Run(plan)
 	deployDotfiles(src, dots)
+	git.apply()
 	if osInfo.WSL {
 		fixWSLConf(*fromWindows)
 	}
@@ -325,5 +331,52 @@ func fixWSLConf(fromWindows bool) {
 		if !fromWindows { // the Windows program offers to restart WSL itself
 			fmt.Println(ui.Yellow.Render("  ! restart WSL to apply: run `wsl --shutdown` in Windows, then reopen the terminal"))
 		}
+	}
+}
+
+// gitIdentity is the user.name / user.email to set; empty values are skipped.
+type gitIdentity struct{ name, email string }
+
+func (g gitIdentity) settings() [][2]string {
+	var out [][2]string
+	if g.name != "" {
+		out = append(out, [2]string{"user.name", g.name})
+	}
+	if g.email != "" {
+		out = append(out, [2]string{"user.email", g.email})
+	}
+	return out
+}
+
+func (g gitIdentity) printPlan() {
+	if len(g.settings()) == 0 {
+		return
+	}
+	fmt.Println(ui.Title.Render("Git"))
+	for _, s := range g.settings() {
+		fmt.Printf("  %-18s %s\n", s[0], s[1])
+	}
+	fmt.Println()
+}
+
+// apply runs after the install, so git (in the base bundle) is there.
+func (g gitIdentity) apply() {
+	if len(g.settings()) == 0 {
+		return
+	}
+	fmt.Println()
+	fmt.Println(ui.Title.Render("Git"))
+	for _, s := range g.settings() {
+		label := fmt.Sprintf("  %-18s", s[0])
+		cur, _ := exec.Command("git", "config", "--global", s[0]).Output()
+		if strings.TrimSpace(string(cur)) == s[1] {
+			fmt.Println(label, ui.Dim.Render("· already "+s[1]))
+			continue
+		}
+		if out, err := exec.Command("git", "config", "--global", s[0], s[1]).CombinedOutput(); err != nil {
+			fmt.Println(label, ui.Red.Render("✗ "+err.Error()+" "+strings.TrimSpace(string(out))))
+			continue
+		}
+		fmt.Println(label, ui.Green.Render("✓ "+s[1]))
 	}
 }

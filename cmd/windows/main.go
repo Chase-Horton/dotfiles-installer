@@ -79,6 +79,9 @@ func main() {
 	// Hand over to the Linux program: it prints the plan, asks to proceed
 	// (sudo password included), installs, and sets up dotfiles.
 	args := []string{"-only", ids, "-from-windows"}
+	if name, email := gitIdentity(distro, !*yes && !*dryRun); name != "" || email != "" {
+		args = append(args, "-git-name", name, "-git-email", email)
+	}
 	if *dryRun {
 		args = append(args, "-dry-run")
 	}

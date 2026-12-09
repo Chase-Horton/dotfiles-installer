@@ -3,7 +3,6 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -192,7 +191,7 @@ func stepRestartWSL(yes bool) {
 	}
 	fmt.Println()
 	fmt.Print("Restart WSL now to apply the new settings? This closes every open WSL window." + ui.Dim.Render(" [y/N] "))
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	line, _ := stdin.ReadString('\n')
 	if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
 		fmt.Println(ui.Yellow.Render(hint))
 		return
