@@ -12,6 +12,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/chase-horton/dotfiles/linux/internal/catalog"
+	"github.com/chase-horton/dotfiles/linux/internal/config"
 	"github.com/chase-horton/dotfiles/linux/internal/pkgmgr"
 )
 
@@ -103,7 +104,9 @@ func (r *Runner) cmdFor(t catalog.Tool) *exec.Cmd {
 	if err != nil {
 		return exec.Command("false") // missing script shows as a failure, not a crash
 	}
-	return exec.Command("bash", "-c", string(body), t.Script) // $0 = script name in errors
+	cmd := exec.Command("bash", "-c", string(body), t.Script) // $0 = script name in errors
+	cmd.Env = append(os.Environ(), config.ScriptEnv()...)     // urls live in config, not the scripts
+	return cmd
 }
 
 func header(i, n int, name string) string { return fmt.Sprintf("[%2d/%d] %-16s", i, n, name) }
