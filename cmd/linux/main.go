@@ -31,6 +31,7 @@ func main() {
 	configsFlag := flag.String("configs", "", "the repo's configs folder (default: found by searching upward)")
 	noDotfiles := flag.Bool("no-dotfiles", false, "install packages only; don't touch configs")
 	status := flag.Bool("status", false, "print distro and install status as JSON (used by the Windows program)")
+	fromWindows := flag.Bool("from-windows", false, "run by the Windows program, which restarts WSL itself")
 	flag.Parse()
 
 	if *list {
@@ -103,7 +104,10 @@ func main() {
 	}
 	if osInfo.WSL {
 		fmt.Println(ui.Title.Render("WSL"))
-		fmt.Printf("  %-18s %s\n\n", "wsl.conf", "[interop] appendWindowsPath=false "+ui.Dim.Render("(keeps Windows PATH out of Linux)"))
+		for _, o := range wsl.Options() {
+			fmt.Printf("  %-18s %s\n", "wsl.conf", o.String()+" "+ui.Dim.Render(wslWhy[o.Key]))
+		}
+		fmt.Println()
 	}
 
 	if *dryRun {
@@ -111,7 +115,7 @@ func main() {
 	}
 	if !*yes && !confirm("Proceed?") {
 		fmt.Println(ui.Dim.Render("Cancelled."))
-		return
+		os.Exit(probe.ExitCancelled)
 	}
 
 	logFile, err := openLog(*logPath)
@@ -125,7 +129,7 @@ func main() {
 	r.Run(plan)
 	deployDotfiles(configsDir, dots)
 	if osInfo.WSL {
-		fixWSLConf()
+		fixWSLConf(*fromWindows)
 	}
 	fmt.Println()
 	fmt.Println(ui.Dim.Render("Full log: " + *logPath))
@@ -307,21 +311,30 @@ func tilde(p string) string {
 	return p
 }
 
-func fixWSLConf() {
+var wslWhy = map[string]string{
+	"appendWindowsPath": "(keeps Windows PATH out of Linux)",
+	"systemd":           "(services start normally)",
+}
+
+func fixWSLConf(fromWindows bool) {
 	fmt.Println()
 	fmt.Println(ui.Title.Render("WSL"))
 	label := fmt.Sprintf("  %-18s", "wsl.conf")
-	res, err := wsl.DisableWindowsPath()
+	res, err := wsl.Configure()
 	switch {
 	case err != nil:
 		fmt.Println(label, ui.Red.Render("✗ "+err.Error()))
-	case !res.Changed:
-		fmt.Println(label, ui.Dim.Render("· appendWindowsPath=false already set"))
+	case len(res.Changed) == 0:
+		fmt.Println(label, ui.Dim.Render("· already set up"))
 	default:
-		fmt.Println(label, ui.Green.Render("✓ appendWindowsPath=false"))
+		for _, o := range res.Changed {
+			fmt.Println(label, ui.Green.Render("✓ "+o.String()))
+		}
 		if res.Backup != "" {
 			fmt.Println(ui.Dim.Render(fmt.Sprintf("  %-18s   backup: %s", "", tilde(res.Backup))))
 		}
-		fmt.Println(ui.Yellow.Render("  ! restart WSL to apply: run `wsl --shutdown` in Windows, then reopen the terminal"))
+		if !fromWindows { // the Windows program offers to restart WSL itself
+			fmt.Println(ui.Yellow.Render("  ! restart WSL to apply: run `wsl --shutdown` in Windows, then reopen the terminal"))
+		}
 	}
 }

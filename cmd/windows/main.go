@@ -34,6 +34,8 @@ func main() {
 	dryRun := flag.Bool("dry-run", false, "show the plan in WSL and exit")
 	yes := flag.Bool("y", false, "don't ask for confirmation in WSL")
 	noDotfiles := flag.Bool("no-dotfiles", false, "install packages only; don't touch configs")
+	noFont := flag.Bool("no-font", false, "skip the Nerd Font install and Windows Terminal font setting")
+	noWindows := flag.Bool("no-windows", false, "change nothing on Windows (font, Windows Terminal, .wslconfig)")
 	flag.Parse()
 
 	if _, err := exec.LookPath("wsl.exe"); err != nil {
@@ -76,7 +78,7 @@ func main() {
 
 	// Hand over to the Linux program: it prints the plan, asks to proceed
 	// (sudo password included), installs, and sets up dotfiles.
-	args := []string{"-only", ids}
+	args := []string{"-only", ids, "-from-windows"}
 	if *dryRun {
 		args = append(args, "-dry-run")
 	}
@@ -86,15 +88,33 @@ func main() {
 	if *noDotfiles {
 		args = append(args, "-no-dotfiles")
 	}
+	confBefore := readWSLConf(distro)
 	cmd := wsl(distro, append([]string{helper}, args...)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
-			os.Exit(exit.ExitCode())
+			os.Exit(exit.ExitCode()) // includes probe.ExitCancelled: no Windows changes either
 		}
 		fail("running in %s: %v", distro, err)
 	}
+
+	if *noWindows {
+		return
+	}
+	o := windowsOpts{font: !*noFont, yes: *yes}
+	if *dryRun {
+		printWindowsPlan(distro, o)
+		return
+	}
+	runWindowsSteps(distro, o, readWSLConf(distro) != confBefore)
+}
+
+// readWSLConf is the distro's /etc/wsl.conf ("" if missing), read before and
+// after the Linux program so we know whether WSL needs a restart.
+func readWSLConf(distro string) string {
+	out, _ := wsl(distro, "cat", "/etc/wsl.conf").Output()
+	return string(out)
 }
 
 // wsl runs argv directly in the distro (--exec: no shell, args kept as-is).

@@ -9,6 +9,10 @@ import (
 	"github.com/chase-horton/bootstrapper/internal/platform"
 )
 
+// ExitCancelled is the Linux program's exit code when the user says no at
+// "Proceed?", so the Windows program knows to stop too.
+const ExitCancelled = 3
+
 type Report struct {
 	OS        platform.OS     `json:"os"`
 	Installed map[string]bool `json:"installed"` // catalog ID -> already installed

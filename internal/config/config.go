@@ -27,6 +27,12 @@ var Dotfiles = []Dotfile{
 	{Name: "zsh", Src: ".zshrc", Link: "~/.zshrc", Tool: "zsh"},
 }
 
+// --- windows side ---
+const (
+	TerminalFont = "FiraCode Nerd Font Mono" // family set on the distro's Windows Terminal profile (Mono: icons stay one cell wide)
+	FontPrefix   = "FiraCodeNerdFont"        // files installed from FiraCodeZip: FiraCodeNerdFont-*.ttf and FiraCodeNerdFontMono-*.ttf
+)
+
 // --- download urls ---
 const (
 	NeovimReleases = "https://github.com/neovim/neovim/releases/latest/download" // + /nvim-linux-<arch>.tar.gz
