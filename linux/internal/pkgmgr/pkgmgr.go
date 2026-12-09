@@ -1,6 +1,9 @@
 package pkgmgr
 
 import (
+	"fmt"
+
+	"github.com/chase-horton/dotfiles/linux/internal/platform"
 	"os"
 	"os/exec"
 	"strings"
@@ -50,4 +53,15 @@ func Sudo(name string, args ...string) *exec.Cmd {
 		return exec.Command("sudo", append([]string{name}, args...)...)
 	}
 	return exec.Command(name, args...)
+}
+
+// For picks the manager for a distro, or an error if it isn't supported.
+func For(o platform.OS) (Manager, error) {
+	switch {
+	case o.Is("arch"):
+		return pacman{}, nil
+	case o.Is("debian"), o.Is("ubuntu"):
+		return apt{}, nil
+	}
+	return nil, fmt.Errorf("unsupported distro %q", o.ID)
 }

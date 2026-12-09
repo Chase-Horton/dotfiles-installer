@@ -1,19 +1,175 @@
 package main
 
 import (
+	"bufio"
+	"embed"
+	"flag"
 	"fmt"
-	"log"
-	//"github.com/chase-horton/dotfiles/linux/internal/pkgmgr"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/chase-horton/dotfiles/linux/internal/catalog"
+	"github.com/chase-horton/dotfiles/linux/internal/install"
+	"github.com/chase-horton/dotfiles/linux/internal/pkgmgr"
 	"github.com/chase-horton/dotfiles/linux/internal/platform"
+	"github.com/chase-horton/dotfiles/linux/internal/ui"
 )
 
-func main() {
-	OS, err := platform.Detect()
-	if err != nil {
-		log.Fatal("failed to read config: %w", err)
-	}
-	fmt.Println(OS.ID)
-	fmt.Println(OS.Like)
-	fmt.Println(OS.WSL)
+//go:embed scripts/*.sh
+var scripts embed.FS
 
+func main() {
+	only := flag.String("only", "", "comma-separated bundles/tools to install, skipping the menu (e.g. shell,neovim)")
+	dryRun := flag.Bool("dry-run", false, "show the install plan and exit")
+	yes := flag.Bool("y", false, "don't ask for confirmation")
+	logPath := flag.String("log", defaultLog(), "file for full command output")
+	list := flag.Bool("list", false, "list bundles and tools, then exit")
+	flag.Parse()
+
+	if *list {
+		printCatalog()
+		return
+	}
+
+	osInfo, err := platform.Detect()
+	if err != nil {
+		fail("detecting platform: %v", err)
+	}
+	pm, err := pkgmgr.For(osInfo)
+	if err != nil {
+		fail("%v", err)
+	}
+	installed := func(t catalog.Tool) bool { return install.IsInstalled(t, pm) }
+
+	header := banner(osInfo)
+
+	var ids []string
+	if *only != "" {
+		fmt.Println(header)
+		ids = splitList(*only)
+	} else {
+		var ok bool
+		ids, ok, err = ui.Pick(header, installed)
+		if err != nil {
+			fail("menu: %v", err)
+		}
+		if !ok {
+			fmt.Println(ui.Dim.Render("Cancelled."))
+			return
+		}
+		fmt.Println(header)
+	}
+	if len(ids) == 0 {
+		fmt.Println(ui.Dim.Render("Nothing selected."))
+		return
+	}
+
+	plan, err := catalog.Resolve(ids)
+	if err != nil {
+		fail("%v", err)
+	}
+	printPlan(ids, plan, installed)
+
+	if *dryRun {
+		return
+	}
+	if !*yes && !confirm("Proceed?") {
+		fmt.Println(ui.Dim.Render("Cancelled."))
+		return
+	}
+
+	logFile, err := openLog(*logPath)
+	if err != nil {
+		fail("opening log: %v", err)
+	}
+	defer logFile.Close()
+
+	fmt.Println()
+	r := install.Runner{PM: pm, Scripts: scripts, Log: logFile}
+	r.Run(plan)
+	fmt.Println(ui.Dim.Render("Full log: " + *logPath))
+}
+
+func banner(o platform.OS) string {
+	distro := o.ID
+	if o.Like != "" {
+		distro += ui.Dim.Render(" (like " + o.Like + ")")
+	}
+	if o.WSL {
+		distro += ui.Yellow.Render(" · WSL")
+	}
+	return ui.Box.Render(ui.Title.Render("dotfiles bootstrapper") + "\n" + distro)
+}
+
+func printPlan(ids []string, plan []catalog.Tool, installed ui.InstalledFunc) {
+	fmt.Println()
+	fmt.Println(ui.Title.Render("Selected: ") + strings.Join(ids, ", "))
+	fmt.Println(ui.Title.Render("Install plan"))
+	n := 0
+	for _, t := range plan {
+		if t.Apt == "" && t.Pacman == "" && t.Script == "" {
+			continue // bundle-like entries install nothing
+		}
+		n++
+		status := ui.Yellow.Render("install")
+		if installed(t) {
+			status = ui.Green.Render("✓ present")
+		}
+		extra := ""
+		if t.Hidden {
+			extra = ui.Dim.Render(" dependency")
+		}
+		fmt.Printf("  %s %-18s %s%s\n", ui.Dim.Render(fmt.Sprintf("%2d.", n)), t.Name, status, extra)
+	}
+	fmt.Println()
+}
+
+func printCatalog() {
+	fmt.Println(ui.Title.Render("Bundles"))
+	for _, id := range catalog.BundleIDs() {
+		b := catalog.Bundles[id]
+		fmt.Printf("  %-12s %s\n", id, ui.Dim.Render(strings.Join(b.Packages, ", ")))
+	}
+	fmt.Println(ui.Title.Render("Tools"))
+	for _, t := range catalog.MenuTools() {
+		fmt.Printf("  %-12s %s\n", t.ID, ui.Dim.Render(t.Name))
+	}
+}
+
+func confirm(q string) bool {
+	fmt.Print(q + ui.Dim.Render(" [y/N] "))
+	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	a := strings.ToLower(strings.TrimSpace(line))
+	return a == "y" || a == "yes"
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func defaultLog() string {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
+	return filepath.Join(dir, "dotfiles-bootstrap.log")
+}
+
+func openLog(path string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	return os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+}
+
+func fail(format string, a ...any) {
+	fmt.Fprintln(os.Stderr, ui.Accent.Render("error: ")+fmt.Sprintf(format, a...))
+	os.Exit(1)
 }

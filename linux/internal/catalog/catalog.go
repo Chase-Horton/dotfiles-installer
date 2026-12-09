@@ -1,6 +1,14 @@
 package catalog
 
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
 type Tool struct {
+	ID     string
 	Name   string   // menu label
 	Bin    string   // binary to check if already installed
 	Apt    string   // space-separated apt packages
@@ -18,15 +26,17 @@ var Tools = map[string]Tool{
 	"build": {Name: "build tools", Bin: "make", Apt: "build-essential", Pacman: "base-devel", Hidden: true}, // gcc for treesitter parsers
 
 	// --- cli tools ---
-	"zsh":      {Name: "zsh", Bin: "zsh", Apt: "zsh", Pacman: "zsh"},
-	"fzf":      {Name: "fzf", Bin: "fzf", Apt: "fzf", Pacman: "fzf"},
-	"zoxide":   {Name: "zoxide", Bin: "zoxide", Apt: "zoxide", Pacman: "zoxide"},
-	"ripgrep":  {Name: "ripgrep", Bin: "rg", Apt: "ripgrep", Pacman: "ripgrep"},
-	"fd":       {Name: "fd", Bin: "fd", Apt: "fd-find", Pacman: "fd"}, // ubuntu binary is fdfind
-	"bat":      {Name: "bat", Bin: "bat", Apt: "bat", Pacman: "bat"},  // ubuntu binary is batcat
-	"eza":      {Name: "eza", Bin: "eza", Apt: "eza", Pacman: "eza"},
-	"node":     {Name: "node", Bin: "node", Apt: "nodejs npm", Pacman: "nodejs npm"},
-	"go":       {Name: "go", Bin: "go", Pacman: "go", Script: "go.sh", Deps: []string{"curl"}},
+	"zsh":     {Name: "zsh", Bin: "zsh", Apt: "zsh", Pacman: "zsh"},
+	"fzf":     {Name: "fzf", Bin: "fzf", Apt: "fzf", Pacman: "fzf"},
+	"zoxide":  {Name: "zoxide", Bin: "zoxide", Apt: "zoxide", Pacman: "zoxide"},
+	"ripgrep": {Name: "ripgrep", Bin: "rg", Apt: "ripgrep", Pacman: "ripgrep"},
+	"fd":      {Name: "fd", Bin: "fd", Apt: "fd-find", Pacman: "fd"}, // ubuntu binary is fdfind
+	"bat":     {Name: "bat", Bin: "bat", Apt: "bat", Pacman: "bat"},  // ubuntu binary is batcat
+	"eza":     {Name: "eza", Bin: "eza", Apt: "eza", Pacman: "eza"},
+	"node":    {Name: "node", Bin: "node", Apt: "nodejs npm", Pacman: "nodejs npm"},
+	"go":      {Name: "go", Bin: "go", Pacman: "go", Script: "go.sh", Deps: []string{"curl"}},
+	"rust": {Name: "rust (via rustup)", Bin: "cargo", Script: "rust.sh",
+		Deps: []string{"curl", "build"}}, // rustup on every distro: arch's rust package can't add rust-analyzer; cc is the linker
 	"uv":       {Name: "uv", Bin: "uv", Pacman: "uv", Script: "uv.sh", Deps: []string{"curl"}, Hidden: true}, // arch repo; official installer on ubuntu
 	"python":   {Name: "python (via uv)", Script: "python.sh", Deps: []string{"uv"}},
 	"lazygit":  {Name: "lazygit", Bin: "lazygit", Pacman: "lazygit", Script: "lazygit.sh", Deps: []string{"git", "curl"}},
@@ -50,5 +60,80 @@ type Bundle struct {
 var Base = Bundle{Title: "base", Packages: []string{"git", "curl", "unzip", "build"}}
 var Bundles = map[string]Bundle{
 	"shell": {Title: "★ shell setup", Packages: []string{"zsh", "fzf", "zoxide", "bat", "eza", "starship"}},
-	"full":  {Title: "★ everything", Packages: []string{"shell", "neovim", "go"}},
+	"full":  {Title: "★ everything", Packages: []string{"shell", "neovim", "go", "python", "rust"}},
+}
+
+func init() { // map keys are the IDs; copy them in so a Tool knows its own
+	for id, t := range Tools {
+		t.ID = id
+		Tools[id] = t
+	}
+}
+
+// Resolve expands bundles and deps into an install order: Base first,
+// every dependency before the tool that needs it, nothing twice.
+func Resolve(ids []string) ([]Tool, error) {
+	var plan []Tool
+	seen := map[string]bool{}
+	visiting := map[string]bool{} // cycle guard
+
+	var visit func(id string) error
+	visit = func(id string) error {
+		if seen[id] {
+			return nil
+		}
+		if visiting[id] {
+			return fmt.Errorf("dependency cycle at %q", id)
+		}
+		visiting[id] = true
+		defer delete(visiting, id)
+
+		if b, ok := Bundles[id]; ok {
+			for _, p := range b.Packages {
+				if err := visit(p); err != nil {
+					return err
+				}
+			}
+			seen[id] = true
+			return nil
+		}
+		t, ok := Tools[id]
+		if !ok {
+			return fmt.Errorf("unknown tool or bundle %q", id)
+		}
+		for _, d := range t.Deps {
+			if err := visit(d); err != nil {
+				return err
+			}
+		}
+		seen[id] = true
+		plan = append(plan, t)
+		return nil
+	}
+
+	for _, id := range append(slices.Clone(Base.Packages), ids...) {
+		if err := visit(id); err != nil {
+			return nil, err
+		}
+	}
+	return plan, nil
+}
+
+// MenuTools is every visible tool, sorted by ID.
+func MenuTools() []Tool {
+	var out []Tool
+	for _, t := range Tools {
+		if !t.Hidden {
+			out = append(out, t)
+		}
+	}
+	slices.SortFunc(out, func(a, b Tool) int { return strings.Compare(a.ID, b.ID) })
+	return out
+}
+
+// BundleIDs returns bundle IDs, sorted.
+func BundleIDs() []string {
+	ids := slices.Collect(maps.Keys(Bundles))
+	slices.Sort(ids)
+	return ids
 }
