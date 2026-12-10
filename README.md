@@ -134,6 +134,7 @@ Every run installs `git`, `curl`, `wget`, `unzip`, `zip`, the build tools, `tmux
 | rust | rustup, cargo and rust-analyzer | rustup on every distro |
 | python | Newest CPython, installed by `uv` | `uv python install --default` |
 | lazygit | Git TUI | GitHub release. Package on Arch. |
+| azure-cli | Azure CLI, run as `az`, with the `azure-devops` extension for `az boards`, `az repos` and `az pipelines` | `uv tool install`, into `~/.local/bin`, on every distro. Installs uv first. |
 | tick | [tk](https://github.com/Chase-Horton/tick), a terminal todo tracker with a timer. The binary is `tk`. On WSL it also runs `tk serve` for the Windows desktop app, which [tick on WSL](#tick-on-wsl) explains. | GitHub release, into `~/.local/bin`, on every distro |
 | neovim | Editor. It also installs what the config needs: ripgrep, fd, node, the tree-sitter CLI, lazygit and the build tools. | GitHub release, into `/opt`. Package on Arch. |
 
@@ -156,6 +157,18 @@ tokei -s code .    # sort by lines of code
 When gopass is in the plan, the installer sets up the password store after the install, as the [Password store](#password-store) section explains.
 
 gpg must know which terminal to ask for your passphrase in. The dotfiles `.zshrc` sets `GPG_TTY` for that. Without it, passphrase prompts fail with "Inappropriate ioctl for device".
+
+### First use of az boards
+
+Sign in and set your organization and project once, so `az boards` commands don't need them each time:
+
+```sh
+az login                 # opens your Windows browser on WSL; use --use-device-code if it can't
+az devops configure --defaults organization=https://dev.azure.com/<org> project=<project>
+az boards work-item show --id 123
+```
+
+`az devops login` signs in with a personal access token instead of `az login`.
 
 ### Node versions with fnm
 
