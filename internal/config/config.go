@@ -47,6 +47,7 @@ const (
 	FiraCodeZip    = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/FiraCode.zip"
 	RustupSh       = "https://sh.rustup.rs"
 	UvSh           = "https://astral.sh/uv/install.sh"
+	GopassAPI      = "https://api.github.com/repos/gopasspw/gopass/releases/latest" // tag -> asset url
 	Win32yankZip   = "https://github.com/equalsraf/win32yank/releases/latest/download/win32yank-x64.zip"
 )
 
@@ -62,6 +63,7 @@ func ScriptEnv() []string {
 		"RUSTUP_SH=" + RustupSh,
 		"UV_SH=" + UvSh,
 		"WIN32YANK_ZIP=" + Win32yankZip,
+		"GOPASS_API=" + GopassAPI,
 	}
 }
 

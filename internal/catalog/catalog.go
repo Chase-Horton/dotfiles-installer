@@ -30,6 +30,7 @@ var Tools = map[string]Tool{
 	"tmux":  {Name: "tmux", Bin: "tmux", Apt: "tmux", Pacman: "tmux", Hidden: true},
 	"btop":  {Name: "btop", Bin: "btop", Apt: "btop", Pacman: "btop", Hidden: true},
 	"gh":    {Name: "github cli", Bin: "gh", Apt: "gh", Pacman: "github-cli", Hidden: true},
+	"gnupg": {Name: "gnupg", Bin: "gpg", Apt: "gnupg", Pacman: "gnupg", Hidden: true}, // gopass encrypts with gpg
 
 	// --- wsl only ---
 	"win32yank": {Name: "win32yank", Bin: "win32yank.exe", Script: "win32yank.sh",
@@ -53,6 +54,11 @@ var Tools = map[string]Tool{
 	"python":   {Name: "python (via uv)", Script: "python.sh", Deps: []string{"uv"}},
 	"lazygit":  {Name: "lazygit", Bin: "lazygit", Pacman: "lazygit", Script: "lazygit.sh", Deps: []string{"git", "curl"}},
 	"starship": {Name: "starship", Bin: "starship", Pacman: "starship", Script: "starship.sh", Deps: []string{"curl"}},
+	"tldr":     {Name: "tldr (tealdeer)", Bin: "tldr", Apt: "tealdeer", Pacman: "tealdeer"},
+	"tokei": {Name: "tokei", Bin: "tokei", Pacman: "tokei", Script: "tokei.sh",
+		Deps: []string{"rust"}}, // no apt package or release binaries: cargo install
+	"gopass": {Name: "gopass", Bin: "gopass", Pacman: "gopass", Script: "gopass.sh",
+		Deps: []string{"git", "curl", "gnupg"}}, // apt's gopass is ancient/unrelated: github release
 	"tree-sitter": {Name: "tree-sitter cli", Bin: "tree-sitter", Pacman: "tree-sitter-cli",
 		Script: "tree-sitter.sh", Deps: []string{"node"}, Hidden: true}, // npm install on ubuntu
 
@@ -74,8 +80,8 @@ var Base = Bundle{Title: "base", Packages: []string{
 	"win32yank", "wslview", // skipped outside WSL
 }}
 var Bundles = map[string]Bundle{
-	"shell": {Title: "★ shell setup", Packages: []string{"zsh", "fzf", "zoxide", "bat", "eza", "starship"}},
-	"full":  {Title: "★ everything", Packages: []string{"shell", "neovim", "go", "python", "rust"}},
+	"shell": {Title: "★ shell setup", Packages: []string{"zsh", "fzf", "zoxide", "bat", "eza", "starship", "tldr"}},
+	"full":  {Title: "★ everything", Packages: []string{"shell", "neovim", "go", "python", "rust", "tokei", "gopass"}},
 }
 
 func init() { // map keys are the IDs; copy them in so a Tool knows its own
