@@ -1,20 +1,55 @@
-# bootstrapper
+# dotfiles-installer
 
-Bootstrapper sets up a fresh Linux or WSL machine from one menu. It installs a shell, dev tools and Neovim, and it links your dotfiles.
+dotfiles-installer sets up a fresh Linux or WSL machine from one menu. It installs a shell, dev tools and Neovim, and it links your dotfiles.
 
-It comes as two programs:
+dotfiles-installer has a Linux build and a Windows build:
 
-| Program | Runs on | What it does |
-|---|---|---|
-| `bootstrapper-linux` | Ubuntu, Debian or Arch, on bare metal or in WSL | Installs the tools, links the dotfiles and fixes the WSL settings. |
-| `bootstrapper.exe` | Windows | Copies `bootstrapper-linux` into your WSL distro and runs it there. Then it sets up the Windows side: the font, Windows Terminal and `.wslconfig`. |
+| Build | Release file | Runs on | What it does |
+|---|---|---|---|
+| Linux | `bootstrapper-linux` | Ubuntu, Debian or Arch, on bare metal or in WSL | Installs the tools, links the dotfiles and fixes the WSL settings. |
+| Windows | `bootstrapper.exe` | Windows | Copies the Linux build into your WSL distro and runs it there. Then it sets up the Windows side: the font, Windows Terminal and `.wslconfig`. |
 
 ## Quick start
 
-Download a program from the latest release:
+Each one-line command below downloads the latest release into a cache folder and runs it.
 
-- For Linux or inside WSL: <https://github.com/chase-horton/bootstrapper/releases/latest/download/bootstrapper-linux>
-- For Windows: <https://github.com/chase-horton/bootstrapper/releases/latest/download/bootstrapper.exe>
+On Linux or inside WSL, run this in a terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Chase-Horton/dotfiles-installer/main/install.sh | sh
+```
+
+If the machine has no curl, use wget:
+
+```sh
+wget -qO- https://raw.githubusercontent.com/Chase-Horton/dotfiles-installer/main/install.sh | sh
+```
+
+On Windows, run this in PowerShell. WSL and a distro must already be installed, with `wsl --install`.
+
+```powershell
+irm https://raw.githubusercontent.com/Chase-Horton/dotfiles-installer/main/install.ps1 | iex
+```
+
+Pick tools in the menu, read the plan it prints, and answer `y`. You can run it again at any time. It skips anything already installed or linked.
+
+### Passing flags
+
+To pass flags through the Linux one-liner, put them after `sh -s --`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Chase-Horton/dotfiles-installer/main/install.sh | sh -s -- -only shell -dry-run
+```
+
+`irm | iex` can't pass flags, so on Windows turn the script into a script block and call it with the flags:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Chase-Horton/dotfiles-installer/main/install.ps1))) -only shell -dry-run
+```
+
+### Manual download
+
+You can also download a build from the [latest release](https://github.com/Chase-Horton/dotfiles-installer/releases/latest) and run it yourself:
 
 ```sh
 # Linux
@@ -22,15 +57,15 @@ chmod +x bootstrapper-linux && ./bootstrapper-linux
 ```
 
 ```powershell
-# Windows. WSL and a distro must already be installed, with: wsl --install
+# Windows
 .\bootstrapper.exe
 ```
 
-Pick tools in the menu, read the plan it prints, and answer `y`. You can run it again at any time. It skips anything already installed or linked.
+The install scripts save the Linux build as `~/.cache/dotfiles-installer/dotfiles-installer` and the Windows build as `%TEMP%\dotfiles-installer.exe`. Run those again to skip the download.
 
-## Linux program
+## Linux build
 
-`bootstrapper-linux` supports Ubuntu and Debian, which use apt, and Arch, which uses pacman.
+The Linux build supports Ubuntu and Debian, which use apt, and Arch, which uses pacman.
 
 A run has six steps:
 
@@ -56,7 +91,7 @@ The program installs each tool with the distro's package manager when the packag
 | `-configs DIR` | Link configs from a local folder instead of cloning the dotfiles repo. |
 | `-repo URL` | Clone a different dotfiles repo into `~/.dotfiles`. |
 | `-git-name`, `-git-email` | Set git's global `user.name` and `user.email`. |
-| `-status`, `-from-windows` | Internal flags that `bootstrapper.exe` uses. |
+| `-status`, `-from-windows` | Internal flags that the Windows build uses. |
 
 ## What gets installed
 
@@ -143,11 +178,11 @@ The configs live in their own repo, [chase-horton/dotfiles](https://github.com/c
 
 ## WSL setup
 
-On WSL, both programs change a few WSL settings. Each program backs up a file before it edits it, and leaves settings that are already correct alone.
+On WSL, both builds change a few WSL settings. Each build backs up a file before it edits it, and leaves settings that are already correct alone.
 
 ### Distro settings in /etc/wsl.conf
 
-`bootstrapper-linux` writes these settings with sudo:
+The Linux build writes these settings with sudo:
 
 ```ini
 [interop]
@@ -168,7 +203,7 @@ The settings take effect after WSL restarts. Run `wsl --shutdown` in Windows, th
 
 ### Windows settings in %USERPROFILE%\.wslconfig
 
-`bootstrapper.exe` writes these settings. They apply to every WSL 2 distro.
+The Windows build writes these settings. They apply to every WSL 2 distro.
 
 ```ini
 [wsl2]
@@ -182,18 +217,18 @@ autoMemoryReclaim=gradual
 
 ### Restarting WSL
 
-Changes to either file apply only after `wsl --shutdown`. When anything changed, `bootstrapper.exe` asks before it runs that command, because the command stops every distro and closes every open WSL window. With `-y` it never restarts WSL. It prints the command for you to run.
+Changes to either file apply only after `wsl --shutdown`. When anything changed, the Windows build asks before it runs that command, because the command stops every distro and closes every open WSL window. With `-y` it never restarts WSL. It prints the command for you to run.
 
-## Windows program
+## Windows build
 
-`bootstrapper.exe` installs nothing on its own. It finds the distro, runs `bootstrapper-linux` inside it, and then makes the Windows changes. A run has seven steps:
+The Windows build installs nothing on its own. It finds the distro, runs the Linux build inside it, and then makes the Windows changes. A run has seven steps:
 
 1. **Check for WSL.** If `wsl.exe` or a distro is missing, the program prints the `wsl --install` command to run.
 2. **Pick the distro.** The program uses your default distro, or the one you name with `-distro NAME`. It ignores Docker Desktop's internal distros.
-3. **Copy in the Linux program.** It copies `bootstrapper-linux` to `~/.cache/dotfiles-bootstrap/bootstrapper` in the distro and checks the copy's sha256 hash.
-4. **Show the menu.** It asks the distro what's installed, then shows the same menu as `bootstrapper-linux`, with the distro name in the header.
+3. **Copy in the Linux build.** It copies the Linux build to `~/.cache/dotfiles-bootstrap/bootstrapper` in the distro and checks the copy's sha256 hash.
+4. **Show the menu.** It asks the distro what's installed, then shows the same menu as the Linux build, with the distro name in the header.
 5. **Ask for your git name and email.** It fills in each answer from the distro's git config, or from Windows' git config when the distro has none. Press Enter to keep the filled-in value.
-6. **Run the Linux program** in the distro. That run prints the plan, asks for your sudo password, installs the tools and links the dotfiles.
+6. **Run the Linux build** in the distro. That run prints the plan, asks for your sudo password, installs the tools and links the dotfiles.
 7. **Make the Windows changes:**
    - **Font.** It installs FiraCode Nerd Font, in the regular and Mono variants, for your user only, so it needs no admin rights. The Mono variant keeps icons one cell wide in the terminal.
    - **Windows Terminal.** On the distro's profile it sets the font and the starting folder, and makes the profile the default. The starting folder is your Linux home, `\\wsl$\<distro>\home\you`, which is faster than a folder under `/mnt/c`. It edits every install it finds: Store, Preview, Canary and unpackaged. It backs up `settings.json` first. If the profile doesn't exist yet, open Windows Terminal once and run the program again.
@@ -221,9 +256,9 @@ If you cancel in WSL, the program changes nothing on Windows either.
 go test ./...
 ```
 
-`build.sh` builds `bootstrapper-linux` first and embeds it in `bootstrapper.exe`. Always build with the script.
+`build.sh` compiles the Linux build first and embeds it in the Windows build. Always build with the script.
 
-To release, push a tag such as `v0.2.0`. The GitHub workflow builds both programs, runs `go vet` and the tests, and attaches both binaries to a new release. The download links in [Quick start](#quick-start) then point at that release.
+To release, push a tag such as `v0.2.0`. The GitHub workflow compiles both builds, runs `go vet` and the tests, and attaches both binaries to a new release. The install scripts in [Quick start](#quick-start) then download that release.
 
 ### Adding a tool
 
