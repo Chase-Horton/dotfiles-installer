@@ -29,6 +29,7 @@ type Dotfile struct {
 var Dotfiles = []Dotfile{
 	{Name: "neovim", Src: "nvim", Link: "~/.config/nvim", Tool: "neovim"},
 	{Name: "zsh", Src: ".zshrc", Link: "~/.zshrc", Tool: "zsh"},
+	{Name: "tmux", Src: "tmux", Link: "~/.config/tmux", Tool: "tmux"},
 }
 
 // --- windows side ---
@@ -39,17 +40,21 @@ const (
 
 // --- download urls ---
 const (
-	NeovimReleases   = "https://github.com/neovim/neovim/releases/latest/download" // + /nvim-linux-<arch>.tar.gz
-	StarshipSh       = "https://starship.rs/install.sh"
-	LazygitAPI       = "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" // tag -> asset url
-	GoVersions       = "https://go.dev/dl/?mode=json"                                       // newest go version
-	GoDownloads      = "https://go.dev/dl"                                                  // + /<ver>.linux-<arch>.tar.gz
-	FiraCodeZip      = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/FiraCode.zip"
-	RustupSh         = "https://sh.rustup.rs"
-	UvSh             = "https://astral.sh/uv/install.sh"
-	TealdeerReleases = "https://github.com/tealdeer-rs/tealdeer/releases/latest/download" // + /tealdeer-linux-<arch>-musl
-	GopassAPI        = "https://api.github.com/repos/gopasspw/gopass/releases/latest"     // tag -> asset url
-	Win32yankZip     = "https://github.com/equalsraf/win32yank/releases/latest/download/win32yank-x64.zip"
+	NeovimReleases     = "https://github.com/neovim/neovim/releases/latest/download" // + /nvim-linux-<arch>.tar.gz
+	StarshipSh         = "https://starship.rs/install.sh"
+	LazygitAPI         = "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" // tag -> asset url
+	GoVersions         = "https://go.dev/dl/?mode=json"                                       // newest go version
+	GoDownloads        = "https://go.dev/dl"                                                  // + /<ver>.linux-<arch>.tar.gz
+	FiraCodeZip        = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/FiraCode.zip"
+	RustupSh           = "https://sh.rustup.rs"
+	UvSh               = "https://astral.sh/uv/install.sh"
+	TealdeerReleases   = "https://github.com/tealdeer-rs/tealdeer/releases/latest/download"    // + /tealdeer-linux-<arch>-musl
+	FnmReleases        = "https://github.com/Schniz/fnm/releases/latest/download"              // + /fnm-linux.zip or /fnm-arm64.zip
+	PnpmReleases       = "https://github.com/pnpm/pnpm/releases/latest/download"               // + /pnpm-linux-<arch>.tar.gz
+	TreeSitterReleases = "https://github.com/tree-sitter/tree-sitter/releases/latest/download" // + /tree-sitter-linux-<arch>.gz
+	GopassAPI          = "https://api.github.com/repos/gopasspw/gopass/releases/latest"        // tag -> asset url
+	YaziReleases       = "https://github.com/sxyazi/yazi/releases/latest/download"             // + /yazi-<target>.zip
+	Win32yankZip       = "https://github.com/equalsraf/win32yank/releases/latest/download/win32yank-x64.zip"
 )
 
 // ScriptEnv is how the embedded scripts get the urls, so they live only here.
@@ -66,6 +71,10 @@ func ScriptEnv() []string {
 		"WIN32YANK_ZIP=" + Win32yankZip,
 		"GOPASS_API=" + GopassAPI,
 		"TEALDEER_RELEASES=" + TealdeerReleases,
+		"FNM_RELEASES=" + FnmReleases,
+		"PNPM_RELEASES=" + PnpmReleases,
+		"TREE_SITTER_RELEASES=" + TreeSitterReleases,
+		"YAZI_RELEASES=" + YaziReleases,
 	}
 }
 

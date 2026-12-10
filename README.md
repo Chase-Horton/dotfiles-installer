@@ -91,6 +91,7 @@ The program installs each tool with the distro's package manager when the packag
 | `-configs DIR` | Link configs from a local folder instead of cloning the dotfiles repo. |
 | `-repo URL` | Clone a different dotfiles repo into `~/.dotfiles`. |
 | `-git-name`, `-git-email` | Set git's global `user.name` and `user.email`. |
+| `-approve` | Add the keys of PCs that asked to read the password store, then exit. See [Password store](#password-store). |
 | `-status`, `-from-windows` | Internal flags that the Windows build uses. |
 
 ## What gets installed
@@ -103,8 +104,8 @@ Every run installs `git`, `curl`, `wget`, `unzip`, `zip`, the build tools, `tmux
 
 | Bundle | Contents |
 |---|---|
-| `shell` | zsh, fzf, zoxide, bat, eza, starship, tldr |
-| `full` | Everything in `shell`, plus neovim, go, python, rust, tokei and gopass |
+| `shell` | zsh, fzf, zoxide, bat, eza, starship, tldr, jq, git-delta, direnv, shellcheck, just, yazi |
+| `full` | Everything in `shell`, plus neovim, go, python, rust, tokei, gopass and pnpm |
 
 ### Tools
 
@@ -121,7 +122,14 @@ Every run installs `git`, `curl`, `wget`, `unzip`, `zip`, the build tools, `tmux
 | tldr | Short man pages built from examples, using the [tealdeer](https://github.com/tealdeer-rs/tealdeer) client | GitHub release, into `/usr/local/bin`. Package on Arch. |
 | tokei | Counts lines of code per language | `cargo install`, into `~/.local/bin`. Installs rust first. Package on Arch. |
 | gopass | Password manager that stores secrets with gpg and git | GitHub release, into `/usr/local/bin`. Installs gnupg first. Package on Arch. |
-| node | Node.js and npm | Package |
+| jq | Filters and formats JSON | Package |
+| git-delta | Pager for git that adds syntax highlighting and line numbers to `git diff`, `git log -p` and `git show`. The binary is `delta`. | Package |
+| direnv | Loads environment variables from a folder's `.envrc` when you `cd` into it | Package |
+| shellcheck | Finds bugs in shell scripts | Package |
+| just | Runs project commands defined in a `justfile` | Package |
+| yazi | Terminal file manager with previews. Run `y` to browse, and the shell moves to the folder you were in when you quit. | GitHub release, into `~/.local/bin`. Package on Arch. |
+| node | Node.js LTS and npm, installed by [fnm](https://github.com/Schniz/fnm). fnm switches Node versions when a project has a `.nvmrc` or `.node-version` file. | fnm from its GitHub release, into `~/.local/bin`. fnm package on Arch. |
+| pnpm | Node package manager | Standalone GitHub release, into `~/.local/share/pnpm`, on every distro. Installs node first. |
 | go | Go toolchain | Newest release from go.dev, into `/usr/local/go`. Package on Arch. |
 | rust | rustup, cargo and rust-analyzer | rustup on every distro |
 | python | Newest CPython, installed by `uv` | `uv python install --default` |
@@ -144,37 +152,63 @@ tokei .            # lines of code, comments and blanks per language
 tokei -s code .    # sort by lines of code
 ```
 
-gopass needs a GPG key and a password store. The [gopass setup docs](https://github.com/gopasspw/gopass/blob/master/docs/setup.md) cover every option.
+When gopass is in the plan, the installer sets up the password store after the install, as the [Password store](#password-store) section explains.
+
+gpg must know which terminal to ask for your passphrase in. The dotfiles `.zshrc` sets `GPG_TTY` for that. Without it, passphrase prompts fail with "Inappropriate ioctl for device".
+
+### Node versions with fnm
+
+fnm installs the newest Node LTS and makes it the default. In a project with a `.nvmrc` or `.node-version` file, fnm switches to that version when you `cd` in. It installs a missing version after asking.
 
 ```sh
-# 1. Create a GPG key. Skip this if `gpg --list-secret-keys` already shows one.
-gpg --full-generate-key          # RSA and RSA, 4096 bits, a strong passphrase
-
-# 2a. Create a new store. Give it an empty, private git remote to sync to.
-gopass setup --crypto gpg --storage gitfs
-# 2b. Or clone an existing store.
-gopass clone git@github.com:you/passwords.git
-
-# 3. Use it.
-gopass insert web/example.com
-gopass show -c web/example.com   # copy the password to the clipboard
-gopass sync                      # push and pull the store
+fnm install 22       # add another version
+fnm use 22           # use it in this shell
+fnm default 22       # use it in new shells
+fnm list             # show installed versions
 ```
 
-On WSL, gpg must know which terminal to ask for your passphrase in. If passphrase prompts fail with "Inappropriate ioctl for device", add this line to the `.zshrc` in your dotfiles repo:
+The installer doesn't use Ubuntu's `nodejs` package, because Ubuntu 24.04 ships Node 18, which is past end of life. If an older run installed it, `sudo apt remove nodejs npm` removes it.
 
-```sh
-export GPG_TTY=$(tty)
-```
+### Shell setup for the new tools
+
+The dotfiles `.zshrc` sets up the tools that need a shell hook:
+
+- It adds `~/.local/bin`, `~/.cargo/bin`, `~/go/bin` and `$PNPM_HOME` to `PATH`, so tools from rustup, `cargo install`, `go install` and `pnpm add -g` run by name.
+- It runs `fnm env` to put the right Node on `PATH`.
+- It runs `direnv hook`. direnv loads a folder's `.envrc` only after you run `direnv allow` in that folder.
+- It sets `GIT_PAGER=delta`, so git sends its diffs through delta.
 
 ## Dotfiles
 
 The configs live in their own repo, [chase-horton/dotfiles](https://github.com/chase-horton/dotfiles). The program clones it to `~/.dotfiles` and symlinks each config to the path its app reads. When you edit `~/.config/nvim`, you edit the repo, so you can commit and push from `~/.dotfiles`.
 
-- The program links only the configs for tools in the plan. Neovim's config links to `~/.config/nvim`, and the zsh config links to `~/.zshrc`.
+- The program links only the configs for tools in the plan. Neovim's config links to `~/.config/nvim`, the zsh config links to `~/.zshrc`, and the tmux config links to `~/.config/tmux`.
+- The repo's `reference.md` links to `hotkeys.md`, which lists the hotkeys for tmux, Neovim and zsh, and to `commands.md`, which lists useful shell commands.
 - Before it replaces a file, the program copies it to `~/.dotfiles-backups`.
 - Later runs pull the repo, unless it has local changes. A repo with local changes is left as it is.
 - `-configs DIR` links from a local folder instead, and `-no-dotfiles` skips this whole step.
+
+## Password store
+
+When gopass is in the plan, the installer sets up a [gopass](https://github.com/gopasspw/gopass) password store after the install. Each PC gets its own GPG key, so no private key is ever copied between PCs. The step asks questions, so `-y` skips it.
+
+On the first run the installer asks how to set up the store:
+
+1. **Clone my password repo.** Give any git URL. For a GitHub URL, the installer runs `gh auth login` first if gh isn't signed in. If this PC already has a key the store is encrypted for, the store is ready. Otherwise the installer asks which key to use:
+   - **Make a new key for this PC and ask for access.** The installer makes a GPG key named after your git identity and the PC's hostname, and gpg asks for its passphrase. Then it pushes the public key on a branch named `add-<hostname>`, opens a pull request when the repo is on GitHub, and prints the key's fingerprint.
+   - **Import a key file I already have,** such as a backup made with `gpg --export-secret-keys --armor`.
+2. **Create a new private repo on GitHub.** The installer makes a key for this PC, creates the store and pushes it to a new private repo, named `password-store` unless you choose another name.
+3. **Skip.**
+
+To let a new PC in, run the installer with `-approve` on a PC that can already read the store:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Chase-Horton/dotfiles-installer/main/install.sh | sh -s -- -approve
+```
+
+It lists each `add-<hostname>` branch with its key's name and fingerprint. Check that the fingerprint matches what the new PC printed, then choose **Add this PC**. The installer re-encrypts every secret for the new key with `gopass recipients add`, pushes, and deletes the branch, which closes the pull request. On the new PC, run `gopass sync`, or run the installer again.
+
+To remove a PC, such as a lost laptop, run `gopass recipients remove <key-id>` and then change the passwords that PC could read. Removing it only protects secrets you add or change afterward.
 
 ## WSL setup
 

@@ -39,15 +39,26 @@ var Tools = map[string]Tool{
 		Hidden: true, WSL: true}, // open links in the windows browser (gh auth login); arch gets a small script
 
 	// --- cli tools ---
-	"zsh":     {Name: "zsh", Bin: "zsh", Apt: "zsh", Pacman: "zsh"},
-	"fzf":     {Name: "fzf", Bin: "fzf", Apt: "fzf", Pacman: "fzf"},
-	"zoxide":  {Name: "zoxide", Bin: "zoxide", Apt: "zoxide", Pacman: "zoxide"},
-	"ripgrep": {Name: "ripgrep", Bin: "rg", Apt: "ripgrep", Pacman: "ripgrep"},
-	"fd":      {Name: "fd", Bin: "fd", Apt: "fd-find", Pacman: "fd"}, // ubuntu binary is fdfind
-	"bat":     {Name: "bat", Bin: "bat", Apt: "bat", Pacman: "bat"},  // ubuntu binary is batcat
-	"eza":     {Name: "eza", Bin: "eza", Apt: "eza", Pacman: "eza"},
-	"node":    {Name: "node", Bin: "node", Apt: "nodejs npm", Pacman: "nodejs npm"},
-	"go":      {Name: "go", Bin: "go", Pacman: "go", Script: "go.sh", Deps: []string{"curl"}},
+	"zsh":        {Name: "zsh", Bin: "zsh", Apt: "zsh", Pacman: "zsh"},
+	"fzf":        {Name: "fzf", Bin: "fzf", Apt: "fzf", Pacman: "fzf"},
+	"zoxide":     {Name: "zoxide", Bin: "zoxide", Apt: "zoxide", Pacman: "zoxide"},
+	"ripgrep":    {Name: "ripgrep", Bin: "rg", Apt: "ripgrep", Pacman: "ripgrep"},
+	"fd":         {Name: "fd", Bin: "fd", Apt: "fd-find", Pacman: "fd"}, // ubuntu binary is fdfind
+	"bat":        {Name: "bat", Bin: "bat", Apt: "bat", Pacman: "bat"},  // ubuntu binary is batcat
+	"eza":        {Name: "eza", Bin: "eza", Apt: "eza", Pacman: "eza"},
+	"jq":         {Name: "jq", Bin: "jq", Apt: "jq", Pacman: "jq"},
+	"git-delta":  {Name: "git-delta", Bin: "delta", Apt: "git-delta", Pacman: "git-delta"},
+	"direnv":     {Name: "direnv", Bin: "direnv", Apt: "direnv", Pacman: "direnv"},
+	"shellcheck": {Name: "shellcheck", Bin: "shellcheck", Apt: "shellcheck", Pacman: "shellcheck"},
+	"just":       {Name: "just", Bin: "just", Apt: "just", Pacman: "just"},
+	"yazi": {Name: "yazi", Bin: "yazi", Pacman: "yazi", Script: "yazi.sh",
+		Deps: []string{"curl", "unzip"}}, // terminal file manager; github release on ubuntu
+	"fnm": {Name: "fnm", Bin: "fnm", Pacman: "fnm", Script: "fnm.sh",
+		Deps: []string{"curl", "unzip"}, Hidden: true}, // node version manager; github release on ubuntu
+	"node": {Name: "node (via fnm)", Script: "node.sh", Deps: []string{"fnm"}}, // no Bin: apt's node 18 mustn't count; the script is idempotent
+	"pnpm": {Name: "pnpm", Bin: "pnpm", Script: "pnpm.sh",
+		Deps: []string{"curl", "node"}}, // standalone build on every distro: arch's package pulls in system node
+	"go": {Name: "go", Bin: "go", Pacman: "go", Script: "go.sh", Deps: []string{"curl"}},
 	"rust": {Name: "rust (via rustup)", Bin: "cargo", Script: "rust.sh",
 		Deps: []string{"curl", "build"}}, // rustup on every distro: arch's rust package can't add rust-analyzer; cc is the linker
 	"uv":       {Name: "uv", Bin: "uv", Pacman: "uv", Script: "uv.sh", Deps: []string{"curl"}, Hidden: true}, // arch repo; official installer on ubuntu
@@ -61,7 +72,7 @@ var Tools = map[string]Tool{
 	"gopass": {Name: "gopass", Bin: "gopass", Pacman: "gopass", Script: "gopass.sh",
 		Deps: []string{"git", "curl", "gnupg"}}, // apt's gopass is ancient/unrelated: github release
 	"tree-sitter": {Name: "tree-sitter cli", Bin: "tree-sitter", Pacman: "tree-sitter-cli",
-		Script: "tree-sitter.sh", Deps: []string{"node"}, Hidden: true}, // npm install on ubuntu
+		Script: "tree-sitter.sh", Deps: []string{"curl"}, Hidden: true}, // github release on ubuntu
 
 	// --- neovim and what the config needs ---
 	"neovim": {Name: "neovim", Bin: "nvim", Pacman: "neovim", Script: "neovim.sh",
@@ -81,8 +92,8 @@ var Base = Bundle{Title: "base", Packages: []string{
 	"win32yank", "wslview", // skipped outside WSL
 }}
 var Bundles = map[string]Bundle{
-	"shell": {Title: "★ shell setup", Packages: []string{"zsh", "fzf", "zoxide", "bat", "eza", "starship", "tldr"}},
-	"full":  {Title: "★ everything", Packages: []string{"shell", "neovim", "go", "python", "rust", "tokei", "gopass"}},
+	"shell": {Title: "★ shell setup", Packages: []string{"zsh", "fzf", "zoxide", "bat", "eza", "starship", "tldr", "jq", "git-delta", "direnv", "shellcheck", "just", "yazi"}},
+	"full":  {Title: "★ everything", Packages: []string{"shell", "neovim", "go", "python", "rust", "tokei", "gopass", "pnpm"}},
 }
 
 func init() { // map keys are the IDs; copy them in so a Tool knows its own

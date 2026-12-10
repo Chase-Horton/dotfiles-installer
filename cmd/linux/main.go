@@ -36,10 +36,15 @@ func main() {
 	gitName := flag.String("git-name", "", "set git's global user.name (asked for by the Windows program)")
 	gitEmail := flag.String("git-email", "", "set git's global user.email")
 	fromWindows := flag.Bool("from-windows", false, "run by the Windows program, which restarts WSL itself")
+	approve := flag.Bool("approve", false, "add the keys of PCs that asked to read the password store, then exit")
 	flag.Parse()
 
 	if *list {
 		printCatalog()
+		return
+	}
+	if *approve {
+		approveRequests()
 		return
 	}
 	if *status {
@@ -104,6 +109,10 @@ func main() {
 	}
 	git := gitIdentity{name: *gitName, email: *gitEmail}
 	git.printPlan()
+	passwords := slices.ContainsFunc(plan, func(t catalog.Tool) bool { return t.ID == "gopass" })
+	if passwords {
+		printPasswordPlan(*yes)
+	}
 	if osInfo.WSL {
 		fmt.Println(ui.Title.Render("WSL"))
 		for _, o := range wsl.Options() {
@@ -131,6 +140,9 @@ func main() {
 	r.Run(plan)
 	deployDotfiles(src, dots)
 	git.apply()
+	if passwords && !*yes {
+		setupPasswords()
+	}
 	if osInfo.WSL {
 		fixWSLConf(*fromWindows)
 	}
@@ -175,9 +187,11 @@ func printCatalog() {
 	}
 }
 
+var stdin = bufio.NewReader(os.Stdin) // one reader, so typed-ahead input isn't lost between prompts
+
 func confirm(q string) bool {
 	fmt.Print(q + ui.Dim.Render(" [y/N] "))
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	line, _ := stdin.ReadString('\n')
 	a := strings.ToLower(strings.TrimSpace(line))
 	return a == "y" || a == "yes"
 }
