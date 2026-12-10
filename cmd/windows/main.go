@@ -19,6 +19,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/chase-horton/bootstrapper/internal/catalog"
 	"github.com/chase-horton/bootstrapper/internal/probe"
 	"github.com/chase-horton/bootstrapper/internal/ui"
 )
@@ -105,12 +106,23 @@ func main() {
 	if *noWindows {
 		return
 	}
-	o := windowsOpts{font: !*noFont, yes: *yes}
+	o := windowsOpts{font: !*noFont, yes: *yes, tick: planHas(ids, "tick")}
 	if *dryRun {
 		printWindowsPlan(distro, o)
 		return
 	}
 	runWindowsSteps(distro, o, readWSLConf(distro) != confBefore)
+}
+
+// planHas says whether the selection (bundles and deps expanded) installs id.
+func planHas(ids, id string) bool {
+	plan, _ := catalog.Resolve(strings.Split(ids, ","), true) // the Linux run already rejected bad ids
+	for _, t := range plan {
+		if t.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // readWSLConf is the distro's /etc/wsl.conf ("" if missing), read before and

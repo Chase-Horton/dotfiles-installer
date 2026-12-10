@@ -21,6 +21,7 @@ func label(s string) string { return fmt.Sprintf("  %-18s", s) }
 type windowsOpts struct {
 	font bool // install the Nerd Font and set it on the profile
 	yes  bool // -y: never ask, so WSL isn't restarted (it closes open windows)
+	tick bool // tick was installed in WSL: add the desktop app and keep tk serve up
 }
 
 // printWindowsPlan is the dry-run view of the Windows steps.
@@ -36,6 +37,9 @@ func printWindowsPlan(distro string, o windowsOpts) {
 	}
 	if !mirrored {
 		fmt.Println(label(".wslconfig"), ui.Dim.Render("· mirrored networking needs Windows 11 22H2 or newer; skipped"))
+	}
+	if o.tick {
+		printTickPlan(distro)
 	}
 	fmt.Println(label("restart"), "wsl --shutdown if WSL settings changed", ui.Dim.Render("(asks first)"))
 	fmt.Println()
@@ -61,6 +65,9 @@ func runWindowsSteps(distro string, o windowsOpts, wslConfChanged bool) {
 	}
 	termChanged := stepTerminal(distro, fontOK)
 	wslconfigChanged := stepWSLConfig()
+	if o.tick {
+		stepTick(distro)
+	}
 
 	if termChanged || fontNew {
 		fmt.Println(ui.Yellow.Render("  ! restart Windows Terminal to see the changes"))

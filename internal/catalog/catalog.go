@@ -73,6 +73,8 @@ var Tools = map[string]Tool{
 		Deps: []string{"git", "curl", "gnupg"}}, // apt's gopass is ancient/unrelated: github release
 	"tree-sitter": {Name: "tree-sitter cli", Bin: "tree-sitter", Pacman: "tree-sitter-cli",
 		Script: "tree-sitter.sh", Deps: []string{"curl"}, Hidden: true}, // github release on ubuntu
+	"tick": {Name: "tick (tk)", Bin: "tk", Script: "tick.sh",
+		Deps: []string{"curl"}}, // no distro package: github release; on WSL also a `tk serve` user service for the windows app
 
 	// --- neovim and what the config needs ---
 	"neovim": {Name: "neovim", Bin: "nvim", Pacman: "neovim", Script: "neovim.sh",

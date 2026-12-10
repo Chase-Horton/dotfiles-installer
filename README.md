@@ -134,6 +134,7 @@ Every run installs `git`, `curl`, `wget`, `unzip`, `zip`, the build tools, `tmux
 | rust | rustup, cargo and rust-analyzer | rustup on every distro |
 | python | Newest CPython, installed by `uv` | `uv python install --default` |
 | lazygit | Git TUI | GitHub release. Package on Arch. |
+| tick | [tk](https://github.com/Chase-Horton/tick), a terminal todo tracker with a timer. The binary is `tk`. On WSL it also runs `tk serve` for the Windows desktop app, which [tick on WSL](#tick-on-wsl) explains. | GitHub release, into `~/.local/bin`, on every distro |
 | neovim | Editor. It also installs what the config needs: ripgrep, fd, node, the tree-sitter CLI, lazygit and the build tools. | GitHub release, into `/opt`. Package on Arch. |
 
 ### First use of tldr, tokei and gopass
@@ -252,6 +253,14 @@ autoMemoryReclaim=gradual
 ### Restarting WSL
 
 Changes to either file apply only after `wsl --shutdown`. When anything changed, the Windows build asks before it runs that command, because the command stops every distro and closes every open WSL window. With `-y` it never restarts WSL. It prints the command for you to run.
+
+### tick on WSL
+
+When `tick` is installed on WSL, the program keeps `tk serve` running so the tk Windows desktop app always has its API on `localhost:7878`. Three pieces do this:
+
+- **A systemd user service.** The Linux build writes `~/.config/systemd/user/tk-serve.service`, enables it, and turns on lingering for your user, so the service starts when the distro boots, not only when a terminal opens. systemd restarts it if it exits. Check it with `systemctl --user status tk-serve` and read its log with `journalctl --user -u tk-serve`. If systemd was only just turned on in `/etc/wsl.conf`, the service starts after the next `wsl --shutdown`.
+- **The desktop app.** The Windows build downloads the latest `tk-desktop` release to `%LOCALAPPDATA%\Programs\tk\tk-desktop.exe` and adds a `tk` Start menu shortcut. It downloads again only when a newer release exists. Close the app before you run the build to update it.
+- **WSL kept running.** WSL stops an idle distro, and its services with it, once no Windows program is attached to it. The Windows build adds a `tk serve (WSL)` entry to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. At sign-in the entry starts a hidden `wsl.exe -d <distro> --exec sleep infinity`. The first time, the build also starts it straight away. To stop it, remove the entry in Task Manager > Startup apps.
 
 ## Windows build
 

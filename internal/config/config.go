@@ -55,6 +55,7 @@ const (
 	GopassAPI          = "https://api.github.com/repos/gopasspw/gopass/releases/latest"        // tag -> asset url
 	YaziReleases       = "https://github.com/sxyazi/yazi/releases/latest/download"             // + /yazi-<target>.zip
 	Win32yankZip       = "https://github.com/equalsraf/win32yank/releases/latest/download/win32yank-x64.zip"
+	TickAPI            = "https://api.github.com/repos/Chase-Horton/tick/releases/latest" // tag -> linux cli and windows desktop app urls
 )
 
 // ScriptEnv is how the embedded scripts get the urls, so they live only here.
@@ -75,6 +76,7 @@ func ScriptEnv() []string {
 		"PNPM_RELEASES=" + PnpmReleases,
 		"TREE_SITTER_RELEASES=" + TreeSitterReleases,
 		"YAZI_RELEASES=" + YaziReleases,
+		"TICK_API=" + TickAPI,
 	}
 }
 
