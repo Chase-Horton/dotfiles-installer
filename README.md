@@ -118,7 +118,7 @@ Every run installs `git`, `curl`, `wget`, `unzip`, `zip`, the build tools, `tmux
 | fd | Fast find. The Ubuntu binary is `fdfind`. | Package |
 | bat | `cat` with syntax highlighting. The Ubuntu binary is `batcat`. | Package |
 | eza | `ls` replacement | Package |
-| tldr | Short man pages built from examples, using the [tealdeer](https://github.com/tealdeer-rs/tealdeer) client | Package |
+| tldr | Short man pages built from examples, using the [tealdeer](https://github.com/tealdeer-rs/tealdeer) client | GitHub release, into `/usr/local/bin`. Package on Arch. |
 | tokei | Counts lines of code per language | `cargo install`, into `~/.local/bin`. Installs rust first. Package on Arch. |
 | gopass | Password manager that stores secrets with gpg and git | GitHub release, into `/usr/local/bin`. Installs gnupg first. Package on Arch. |
 | node | Node.js and npm | Package |

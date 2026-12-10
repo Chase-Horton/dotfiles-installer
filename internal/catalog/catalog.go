@@ -54,7 +54,8 @@ var Tools = map[string]Tool{
 	"python":   {Name: "python (via uv)", Script: "python.sh", Deps: []string{"uv"}},
 	"lazygit":  {Name: "lazygit", Bin: "lazygit", Pacman: "lazygit", Script: "lazygit.sh", Deps: []string{"git", "curl"}},
 	"starship": {Name: "starship", Bin: "starship", Pacman: "starship", Script: "starship.sh", Deps: []string{"curl"}},
-	"tldr":     {Name: "tldr (tealdeer)", Bin: "tldr", Apt: "tealdeer", Pacman: "tealdeer"},
+	"tldr": {Name: "tldr (tealdeer)", Bin: "tldr", Pacman: "tealdeer", Script: "tldr.sh",
+		Deps: []string{"curl"}}, // ubuntu's tealdeer 1.6 downloads pages from a url that's gone: github release
 	"tokei": {Name: "tokei", Bin: "tokei", Pacman: "tokei", Script: "tokei.sh",
 		Deps: []string{"rust"}}, // no apt package or release binaries: cargo install
 	"gopass": {Name: "gopass", Bin: "gopass", Pacman: "gopass", Script: "gopass.sh",

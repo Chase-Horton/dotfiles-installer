@@ -39,16 +39,17 @@ const (
 
 // --- download urls ---
 const (
-	NeovimReleases = "https://github.com/neovim/neovim/releases/latest/download" // + /nvim-linux-<arch>.tar.gz
-	StarshipSh     = "https://starship.rs/install.sh"
-	LazygitAPI     = "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" // tag -> asset url
-	GoVersions     = "https://go.dev/dl/?mode=json"                                       // newest go version
-	GoDownloads    = "https://go.dev/dl"                                                  // + /<ver>.linux-<arch>.tar.gz
-	FiraCodeZip    = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/FiraCode.zip"
-	RustupSh       = "https://sh.rustup.rs"
-	UvSh           = "https://astral.sh/uv/install.sh"
-	GopassAPI      = "https://api.github.com/repos/gopasspw/gopass/releases/latest" // tag -> asset url
-	Win32yankZip   = "https://github.com/equalsraf/win32yank/releases/latest/download/win32yank-x64.zip"
+	NeovimReleases   = "https://github.com/neovim/neovim/releases/latest/download" // + /nvim-linux-<arch>.tar.gz
+	StarshipSh       = "https://starship.rs/install.sh"
+	LazygitAPI       = "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" // tag -> asset url
+	GoVersions       = "https://go.dev/dl/?mode=json"                                       // newest go version
+	GoDownloads      = "https://go.dev/dl"                                                  // + /<ver>.linux-<arch>.tar.gz
+	FiraCodeZip      = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/FiraCode.zip"
+	RustupSh         = "https://sh.rustup.rs"
+	UvSh             = "https://astral.sh/uv/install.sh"
+	TealdeerReleases = "https://github.com/tealdeer-rs/tealdeer/releases/latest/download" // + /tealdeer-linux-<arch>-musl
+	GopassAPI        = "https://api.github.com/repos/gopasspw/gopass/releases/latest"     // tag -> asset url
+	Win32yankZip     = "https://github.com/equalsraf/win32yank/releases/latest/download/win32yank-x64.zip"
 )
 
 // ScriptEnv is how the embedded scripts get the urls, so they live only here.
@@ -64,6 +65,7 @@ func ScriptEnv() []string {
 		"UV_SH=" + UvSh,
 		"WIN32YANK_ZIP=" + Win32yankZip,
 		"GOPASS_API=" + GopassAPI,
+		"TEALDEER_RELEASES=" + TealdeerReleases,
 	}
 }
 
